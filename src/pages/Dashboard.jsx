@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
@@ -17,6 +17,7 @@ import {
   fetchQuoteStats,
   fetchRecentActivity,
 } from '../services/quoteService'
+import { useAutoRefresh } from '../hooks/useAutoRefresh'
 import PageHeader from '../components/PageHeader'
 import StatCard from '../components/StatCard'
 import StatusBadge from '../components/StatusBadge'
@@ -52,21 +53,26 @@ export default function Dashboard() {
   const [activity, setActivity] = useState([])
   const [loading, setLoading] = useState(true)
 
+  const loadData = useCallback(async () => {
+    try {
+      const [statsData, latestData, activityData] = await Promise.all([
+        fetchQuoteStats(),
+        fetchLatestQuotes(5),
+        fetchRecentActivity(8),
+      ])
+      setStats(statsData)
+      setLatest(latestData)
+      setActivity(activityData)
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+    }
+  }, [])
+
   useEffect(() => {
     let mounted = true
     ;(async () => {
       try {
-        const [statsData, latestData, activityData] = await Promise.all([
-          fetchQuoteStats(),
-          fetchLatestQuotes(5),
-          fetchRecentActivity(8),
-        ])
-        if (!mounted) return
-        setStats(statsData)
-        setLatest(latestData)
-        setActivity(activityData)
-      } catch (err) {
-        if (mounted) toast.error(getErrorMessage(err))
+        await loadData()
       } finally {
         if (mounted) setLoading(false)
       }
@@ -74,7 +80,9 @@ export default function Dashboard() {
     return () => {
       mounted = false
     }
-  }, [])
+  }, [loadData])
+
+  useAutoRefresh(loadData, 30000)
 
   const statCards = stats
     ? [

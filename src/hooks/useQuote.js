@@ -6,6 +6,7 @@ import {
   fetchStatusHistory,
   rejectQuote as rejectQuoteService,
 } from '../services/quoteService'
+import { useAutoRefresh } from './useAutoRefresh'
 
 export function useQuote(id) {
   const [quote, setQuote] = useState(null)
@@ -14,31 +15,38 @@ export function useQuote(id) {
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const reload = useCallback(async () => {
-    if (!id) return
-    setLoading(true)
-    setError(null)
-    try {
-      const [quoteData, historyData] = await Promise.all([
-        fetchQuote(id),
-        fetchStatusHistory(id),
-      ])
-      if (!quoteData) {
-        setError('Quote not found.')
-        return
+  const reload = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!id) return
+      if (!silent) {
+        setLoading(true)
+        setError(null)
       }
-      setQuote(quoteData)
-      setHistory(historyData)
-    } catch (err) {
-      setError(getErrorMessage(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [id])
+      try {
+        const [quoteData, historyData] = await Promise.all([
+          fetchQuote(id),
+          fetchStatusHistory(id),
+        ])
+        if (!quoteData) {
+          setError('Quote not found.')
+          return
+        }
+        setQuote(quoteData)
+        setHistory(historyData)
+      } catch (err) {
+        setError(getErrorMessage(err))
+      } finally {
+        setLoading(false)
+      }
+    },
+    [id],
+  )
 
   useEffect(() => {
     reload()
   }, [reload])
+
+  useAutoRefresh(() => reload({ silent: true }), 30000)
 
   const acceptQuote = useCallback(
     async (payload) => {

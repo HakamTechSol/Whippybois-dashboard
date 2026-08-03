@@ -5,6 +5,7 @@ import {
   fetchQuotes,
   rejectQuote as rejectQuoteService,
 } from '../services/quoteService'
+import { useAutoRefresh } from './useAutoRefresh'
 
 export function useQuotes({ pageSize = 10 } = {}) {
   const [quotes, setQuotes] = useState([])
@@ -19,32 +20,39 @@ export function useQuotes({ pageSize = 10 } = {}) {
   const [sortBy, setSortBy] = useState('created_at')
   const [sortDir, setSortDir] = useState('desc')
 
-  const reload = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const result = await fetchQuotes({
-        page,
-        pageSize,
-        search,
-        status,
-        dateFrom,
-        dateTo,
-        sortBy,
-        sortDir,
-      })
-      setQuotes(result.items)
-      setTotal(result.total)
-    } catch (err) {
-      setError(getErrorMessage(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [page, pageSize, search, status, dateFrom, dateTo, sortBy, sortDir])
+  const reload = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true)
+        setError(null)
+      }
+      try {
+        const result = await fetchQuotes({
+          page,
+          pageSize,
+          search,
+          status,
+          dateFrom,
+          dateTo,
+          sortBy,
+          sortDir,
+        })
+        setQuotes(result.items)
+        setTotal(result.total)
+      } catch (err) {
+        setError(getErrorMessage(err))
+      } finally {
+        setLoading(false)
+      }
+    },
+    [page, pageSize, search, status, dateFrom, dateTo, sortBy, sortDir],
+  )
 
   useEffect(() => {
     reload()
   }, [reload])
+
+  useAutoRefresh(() => reload({ silent: true }), 30000)
 
   const handleSort = useCallback(
     (key) => {
