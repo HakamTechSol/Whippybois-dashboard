@@ -57,6 +57,38 @@ export async function getQuote(id) {
   return data?.[0] ?? null
 }
 
+/**
+ * Fetch the signed-in customer's own quote requests. RLS guarantees only rows
+ * whose email matches the caller are ever returned.
+ * @param {string} email - the authenticated user's email
+ * @param {number} [limit]
+ * @returns {Promise<Array>}
+ */
+export async function getMyQuotes(email, { limit = 100 } = {}) {
+  const params = new URLSearchParams({
+    select: QUOTE_SELECT,
+    order: 'created_at.desc',
+    email: `eq.${email}`,
+    limit: String(limit),
+  })
+  const { data } = await restClient.get('/quote_requests', { params })
+  return data ?? []
+}
+
+/**
+ * Create a new quote request on behalf of the signed-in customer. RLS's
+ * user_insert_own_quotes policy rejects any payload whose email does not
+ * match the caller.
+ * @param {object} payload - quote_requests columns (email must = auth email)
+ * @returns {Promise<object|null>} the inserted row
+ */
+export async function createQuote(payload) {
+  const { data } = await restClient.post('/quote_requests', payload, {
+    headers: { Prefer: 'return=representation' },
+  })
+  return data?.[0] ?? null
+}
+
 export async function acceptQuote(id, payload) {
   const { data } = await restClient.patch(`/quote_requests?id=eq.${id}`, payload, {
     headers: { Prefer: 'return=representation' },

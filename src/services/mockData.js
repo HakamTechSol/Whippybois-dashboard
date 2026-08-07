@@ -436,6 +436,34 @@ export function updateMockQuote(id, patch) {
   return updated
 }
 
+export function createMockQuote(payload) {
+  ensureBuilt()
+  const nextId = String(quotes.length + 1)
+  const created = {
+    id: nextId,
+    reference_id: `WB-2026-${String(quotes.length + 1).padStart(4, '0')}`,
+    ...payload,
+    status: 'pending',
+    quoted_amount: null,
+    payment_type: null,
+    admin_notes: '',
+    rejection_reason: '',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+  quotes.unshift(created)
+  history.push({
+    id: `h-${nextId}-1`,
+    quote_id: nextId,
+    from_status: null,
+    to_status: 'pending',
+    note: 'Quote request submitted',
+    actor: payload.customer_name || 'Customer',
+    created_at: created.created_at,
+  })
+  return created
+}
+
 export function getMockStatusHistory(quoteId) {
   ensureBuilt()
   return history
@@ -469,6 +497,33 @@ export function getMockActivity(limit = 8) {
       }
     })
   return activity.slice(0, limit)
+}
+
+export function getMockUsers() {
+  ensureBuilt()
+  const byEmail = new Map()
+  for (const q of quotes) {
+    const entry = byEmail.get(q.email) ?? {
+      id: `user-${q.email}`,
+      email: q.email,
+      full_name: q.customer_name,
+      created_at: q.created_at,
+      last_sign_in_at: q.updated_at,
+      total_quotes: 0,
+      pending_quotes: 0,
+      accepted_quotes: 0,
+      rejected_quotes: 0,
+      is_admin: false,
+    }
+    entry.total_quotes += 1
+    if (q.status === 'pending') entry.pending_quotes += 1
+    if (q.status === 'accepted') entry.accepted_quotes += 1
+    if (q.status === 'rejected') entry.rejected_quotes += 1
+    byEmail.set(q.email, entry)
+  }
+  return [...byEmail.values()].sort(
+    (a, b) => new Date(b.created_at) - new Date(a.created_at),
+  )
 }
 
 export function getMockSettings() {

@@ -82,7 +82,7 @@ export default function Login() {
               Welcome back
             </h1>
             <p className="mt-2 max-w-xs text-sm text-slate-500">
-              Sign in to the Whippybois admin dashboard.
+              Sign in to your Whippybois account.
             </p>
           </div>
 

@@ -1,0 +1,198 @@
+import { Link, useParams } from 'react-router-dom'
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  DollarSign,
+  History,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Phone,
+  Tag,
+  Users,
+} from 'lucide-react'
+import { useQuote } from '../hooks/useQuote'
+import PageHeader from '../components/PageHeader'
+import Card from '../components/Card'
+import InfoItem from '../components/InfoItem'
+import StatusBadge from '../components/StatusBadge'
+import Spinner from '../components/Spinner'
+import EmptyState from '../components/EmptyState'
+import { PAYMENT_TYPE_LABELS } from '../utils/constants'
+import {
+  formatCurrency,
+  formatDateTime,
+  formatTime,
+  formatRelativeTime,
+} from '../utils/formatters'
+
+export default function MyQuoteDetails() {
+  const { id } = useParams()
+  const { quote, history, loading, error } = useQuote(id)
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Spinner className="h-8 w-8 text-indigo-500" />
+        <p className="text-sm text-slate-500">Loading quote details…</p>
+      </div>
+    )
+  }
+
+  if (error || !quote) {
+    return (
+      <div>
+        <PageHeader title="Quote Details" />
+        <EmptyState
+          title="Quote not found"
+          description="This quote does not exist or is not associated with your account."
+          icon={Tag}
+          action={
+            <Link
+              to="/my-quotes"
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-700"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to My Quotes
+            </Link>
+          }
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <div className="mb-6">
+        <Link
+          to="/my-quotes"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-800 lg:min-h-0"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to My Quotes
+        </Link>
+      </div>
+
+      <PageHeader
+        title={quote.reference_id}
+        subtitle={`Submitted ${formatDateTime(quote.created_at)}`}
+        actions={<StatusBadge status={quote.status} />}
+      />
+
+      {quote.status !== 'pending' && quote.quoted_amount != null && (
+        <div
+          className={`mb-6 rounded-2xl border p-5 shadow-card ${
+            quote.status === 'accepted'
+              ? 'border-emerald-200 bg-emerald-50/60'
+              : 'border-rose-200 bg-rose-50/60'
+          }`}
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {quote.status === 'accepted' ? 'Quoted Amount' : 'Rejected'}
+              </p>
+              {quote.status === 'accepted' && (
+                <p className="mt-1 text-2xl font-bold text-slate-900">
+                  {formatCurrency(quote.quoted_amount)}
+                  <span className="ml-2 text-sm font-medium text-slate-500">
+                    {quote.payment_type ? `· ${PAYMENT_TYPE_LABELS[quote.payment_type]}` : ''}
+                  </span>
+                </p>
+              )}
+              {quote.status === 'rejected' && quote.rejection_reason && (
+                <p className="mt-1 text-sm text-slate-700">{quote.rejection_reason}</p>
+              )}
+            </div>
+            {quote.admin_notes && (
+              <p className="max-w-md rounded-xl bg-white/70 px-4 py-3 text-sm text-slate-600 ring-1 ring-inset ring-slate-200">
+                <span className="font-semibold text-slate-800">Notes: </span>
+                {quote.admin_notes}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div className="space-y-6">
+          <Card title="Event Details" icon={Calendar}>
+            <div className="space-y-4">
+              <InfoItem icon={Calendar} label="Event Type" value={quote.event_type} />
+              <InfoItem
+                icon={Calendar}
+                label="Event Date"
+                value={formatDateTime(quote.event_date)}
+              />
+              <InfoItem icon={Clock} label="Event Time" value={formatTime(quote.event_time)} />
+              <InfoItem icon={Clock} label="Duration" value={`${quote.duration} hour(s)`} />
+              <InfoItem icon={Users} label="Guest Count" value={quote.guest_count} />
+              <InfoItem icon={MapPin} label="Location" value={quote.location} />
+              <InfoItem icon={DollarSign} label="Budget" value={formatCurrency(quote.budget)} />
+            </div>
+          </Card>
+
+          <Card title="Contact Details" icon={Users}>
+            <div className="space-y-4">
+              <InfoItem icon={Tag} label="Full Name" value={quote.customer_name} />
+              <InfoItem icon={Mail} label="Email" value={quote.email} />
+              <InfoItem icon={Phone} label="Phone" value={quote.phone} />
+            </div>
+          </Card>
+        </div>
+
+        <div className="space-y-6 xl:col-span-2">
+          <Card title="Your Message" icon={MessageSquare}>
+            <p className="whitespace-pre-line rounded-xl bg-slate-50 px-4 py-4 text-sm leading-relaxed text-slate-700">
+              {quote.message || 'No message provided.'}
+            </p>
+          </Card>
+
+          <Card title="Status History" icon={History}>
+            {history.length === 0 ? (
+              <EmptyState
+                title="No status history"
+                description="Status updates for this quote will appear here."
+              />
+            ) : (
+              <ol className="relative ml-2 space-y-6 border-l border-slate-200 pl-6">
+                {history.map((entry, index) => (
+                  <li key={entry.id ?? index} className="relative">
+                    <span
+                      className={`absolute -left-[29px] top-1 grid h-3.5 w-3.5 place-items-center rounded-full ring-4 ring-white ${
+                        entry.to_status === 'accepted'
+                          ? 'bg-emerald-500'
+                          : entry.to_status === 'rejected'
+                            ? 'bg-rose-500'
+                            : 'bg-amber-500'
+                      }`}
+                    />
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="text-sm font-semibold capitalize text-slate-900">
+                          {entry.to_status === 'pending'
+                            ? 'Request submitted'
+                            : `Quote ${entry.to_status}`}
+                        </p>
+                        {entry.note && (
+                          <p className="mt-0.5 text-sm text-slate-500">{entry.note}</p>
+                        )}
+                        <p className="mt-0.5 text-xs text-slate-400">
+                          by {entry.actor || 'System'}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-xs text-slate-400">
+                        {formatRelativeTime(entry.created_at)}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}

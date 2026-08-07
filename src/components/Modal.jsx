@@ -51,7 +51,7 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
             className={`relative w-full bg-white shadow-popover ${
               isDesktop
                 ? `${SIZE_CLASSES[size]} rounded-2xl p-6`
-                : 'max-h-[92vh] rounded-t-3xl pb-[env(safe-area-inset-bottom)] sm:max-w-lg sm:rounded-2xl'
+                : 'max-h-[88vh] rounded-t-3xl pb-[env(safe-area-inset-bottom)] sm:max-w-lg sm:rounded-2xl'
             }`}
           >
             {!isDesktop && (
@@ -80,8 +80,8 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
             </div>
 
             <div
-              className={`mt-4 px-5 sm:mt-5 sm:px-6 ${
-                isDesktop ? '' : 'max-h-[58vh] overflow-y-auto overscroll-contain pb-4'
+              className={`mt-4 overflow-y-auto overscroll-contain px-5 pb-4 sm:mt-5 sm:px-6 ${
+                isDesktop ? 'max-h-[58vh]' : 'max-h-[46vh]'
               }`}
             >
               {children}

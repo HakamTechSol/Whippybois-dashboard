@@ -47,7 +47,7 @@ export default function ProfileSheet({ open, onClose }) {
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-base font-semibold text-slate-900">
-                    {user?.name || 'Admin'}
+                    {user?.name || 'User'}
                   </p>
                   <p className="truncate text-sm text-slate-500">{user?.email}</p>
                 </div>

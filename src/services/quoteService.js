@@ -1,6 +1,7 @@
 import { isSupabaseConfigured } from '../api/apiClient'
 import * as quotesApi from '../api/quotesApi'
 import {
+  createMockQuote,
   getAllMockQuotes,
   getMockQuote,
   updateMockQuote,
@@ -59,6 +60,30 @@ export async function fetchQuote(id) {
   if (isSupabaseConfigured) return quotesApi.getQuote(id)
   await delay(250)
   return getMockQuote(id)
+}
+
+/**
+ * Fetch the signed-in customer's own quote requests.
+ * @param {string} email
+ * @returns {Promise<Array>}
+ */
+export async function fetchMyQuotes(email) {
+  if (isSupabaseConfigured) return quotesApi.getMyQuotes(email)
+  await delay(350)
+  return getAllMockQuotes().filter(
+    (q) => String(q.email).toLowerCase() === String(email).toLowerCase(),
+  )
+}
+
+/**
+ * Submit a new quote request as the signed-in customer.
+ * @param {object} payload - quote_requests columns (email must = auth email)
+ * @returns {Promise<object|null>}
+ */
+export async function submitNewQuote(payload) {
+  if (isSupabaseConfigured) return quotesApi.createQuote(payload)
+  await delay(400)
+  return createMockQuote(payload)
 }
 
 export async function fetchStatusHistory(id) {

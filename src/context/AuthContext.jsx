@@ -1,22 +1,39 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { getToken, isSupabaseConfigured, setToken } from '../api/apiClient'
-import { getSessionUser, signIn as apiSignIn, signOut as apiSignOut } from '../api/authApi'
+import {
+  checkIsAdmin,
+  getSessionUser,
+  signIn as apiSignIn,
+  signOut as apiSignOut,
+} from '../api/authApi'
 import { mockAuthUser } from '../services/mockData'
 import { STORAGE_KEYS } from '../utils/constants'
 
 const AuthContext = createContext(null)
+
+// Determine admin status defensively: if the is_admin RPC fails for any reason,
+// treat the user as a standard customer rather than dropping the whole session.
+async function resolveAdminStatus() {
+  try {
+    return await checkIsAdmin()
+  } catch {
+    return false
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [token, setTokenState] = useState(() => getToken())
   const [loading, setLoading] = useState(true)
   const [demoMode, setDemoMode] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
 
   const clearSession = useCallback(() => {
     setToken(null)
     setTokenState(null)
     setUser(null)
     setDemoMode(false)
+    setIsAdmin(false)
     localStorage.removeItem(STORAGE_KEYS.demoUser)
   }, [])
 
@@ -34,6 +51,7 @@ export function AuthProvider({ children }) {
           try {
             setUser(JSON.parse(saved))
             setDemoMode(true)
+            setIsAdmin(true)
             setTokenState('demo-token')
           } catch {
             clearSession()
@@ -56,6 +74,7 @@ export function AuthProvider({ children }) {
           role: data.role ?? 'authenticated',
           name: data.user_metadata?.full_name || data.email,
         })
+        setIsAdmin(await resolveAdminStatus())
       } catch {
         clearSession()
       }
@@ -76,6 +95,7 @@ export function AuthProvider({ children }) {
     setToken(result.token)
     setTokenState(result.token)
     setUser(result.user)
+    setIsAdmin(await resolveAdminStatus())
     return result.user
   }, [])
 
@@ -83,6 +103,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem(STORAGE_KEYS.demoUser, JSON.stringify(mockAuthUser))
     setUser(mockAuthUser)
     setDemoMode(true)
+    setIsAdmin(true)
     setTokenState('demo-token')
     return mockAuthUser
   }, [])
@@ -99,7 +120,7 @@ export function AuthProvider({ children }) {
   }, [clearSession])
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, demoMode, login, demoLogin, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, demoMode, isAdmin, login, demoLogin, logout }}>
       {children}
     </AuthContext.Provider>
   )

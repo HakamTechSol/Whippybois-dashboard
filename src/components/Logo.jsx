@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext'
+
 const SIZES = {
   sm: 'h-8 w-8',
   md: 'h-9 w-9',
@@ -6,6 +8,7 @@ const SIZES = {
 }
 
 export default function Logo({ dark = false, compact = false, size = 'md', className = '' }) {
+  const { isAdmin } = useAuth()
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
       <img
@@ -19,7 +22,7 @@ export default function Logo({ dark = false, compact = false, size = 'md', class
             Whippybois
           </p>
           <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-slate-400">
-            Admin
+            {isAdmin ? 'Admin' : 'Portal'}
           </p>
         </div>
       )}

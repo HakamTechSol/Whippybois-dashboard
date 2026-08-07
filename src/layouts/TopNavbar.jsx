@@ -3,25 +3,30 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Bell, ChevronDown, LogOut, Search } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useNotifications } from '../context/NotificationsContext'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import Logo from '../components/Logo'
 import ProfileSheet from '../components/ProfileSheet'
+import NotificationsPanel from '../components/NotificationsPanel'
 import { getInitials } from '../utils/formatters'
 
 const PAGE_TITLES = {
   '/dashboard': 'Dashboard',
   '/quotes': 'Quote Requests',
+  '/my-quotes': 'My Quotes',
   '/settings': 'Settings',
 }
 
 export default function TopNavbar() {
   const { user, logout, demoMode } = useAuth()
+  const { unreadCount } = useNotifications()
   const location = useLocation()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [notifOpen, setNotifOpen] = useState(false)
   const isDesktop = useMediaQuery('(min-width: 1024px)')
 
-  const title = PAGE_TITLES[location.pathname] ?? 'Whippybois Admin'
+  const title = PAGE_TITLES[location.pathname] ?? 'Whippybois'
 
   const handleLogout = async () => {
     setMenuOpen(false)
@@ -56,14 +61,22 @@ export default function TopNavbar() {
             />
           </div>
 
-          <button
-            type="button"
-            className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
-            aria-label="Notifications"
-          >
-            <Bell className="h-5 w-5" />
-            <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-indigo-500 ring-2 ring-white" />
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setNotifOpen((prev) => !prev)}
+              className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Notifications"
+            >
+              <Bell className="h-5 w-5" />
+              {unreadCount > 0 && (
+                <span className="absolute right-1.5 top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-indigo-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </button>
+            <NotificationsPanel open={notifOpen} onClose={() => setNotifOpen(false)} />
+          </div>
 
           <div className="relative">
             <button
@@ -76,7 +89,7 @@ export default function TopNavbar() {
                 {getInitials(user?.name || user?.email)}
               </span>
               <span className="hidden text-sm font-medium text-slate-700 lg:block">
-                {user?.name || 'Admin'}
+                {user?.name || 'User'}
               </span>
               <ChevronDown className="hidden h-4 w-4 text-slate-400 lg:block" />
             </button>
@@ -95,7 +108,7 @@ export default function TopNavbar() {
                     >
                       <div className="border-b border-slate-100 px-3 py-3">
                         <p className="truncate text-sm font-semibold text-slate-900">
-                          {user?.name || 'Admin'}
+                          {user?.name || 'User'}
                         </p>
                         <p className="truncate text-xs text-slate-500">{user?.email}</p>
                         {demoMode && (

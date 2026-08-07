@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { useAuth } from '../context/AuthContext'
 import { getErrorMessage } from '../api/apiClient'
 import {
   fetchLatestQuotes,
@@ -23,6 +24,7 @@ import StatCard from '../components/StatCard'
 import StatusBadge from '../components/StatusBadge'
 import Card from '../components/Card'
 import EmptyState from '../components/EmptyState'
+import UserHome from './UserHome'
 import {
   formatCurrency,
   formatDateTime,
@@ -47,7 +49,7 @@ const ACTIVITY_LABELS = {
   rejected: 'rejected quote',
 }
 
-export default function Dashboard() {
+function AdminDashboard() {
   const [stats, setStats] = useState(null)
   const [latest, setLatest] = useState([])
   const [activity, setActivity] = useState([])
@@ -261,4 +263,9 @@ export default function Dashboard() {
       </div>
     </div>
   )
+}
+
+export default function Dashboard() {
+  const { isAdmin } = useAuth()
+  return isAdmin ? <AdminDashboard /> : <UserHome />
 }
