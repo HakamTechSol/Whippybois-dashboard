@@ -39,4 +39,4 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./dist/
-          server-dir: /dashboard/
+          server-dir: /domains/whippybois.com/public_html/dashboard/
