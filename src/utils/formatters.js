@@ -35,9 +35,9 @@ export function formatCurrency(value) {
   if (value === null || value === undefined || value === '') return '—'
   const num = Number(value)
   if (Number.isNaN(num)) return '—'
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('en-GB', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'GBP',
     maximumFractionDigits: 0,
   }).format(num)
 }

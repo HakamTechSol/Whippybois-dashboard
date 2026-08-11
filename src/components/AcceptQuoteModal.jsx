@@ -73,7 +73,7 @@ export default function AcceptQuoteModal({ open, onClose, quote, submitting, onS
           </label>
           <div className="relative">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400">
-              $
+              £
             </span>
             <input
               type="number"
