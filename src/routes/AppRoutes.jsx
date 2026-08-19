@@ -6,6 +6,7 @@ import DashboardLayout from '../layouts/DashboardLayout'
 import FullPageLoader from '../components/FullPageLoader'
 
 const Login = lazy(() => import('../pages/Login'))
+const ResetPassword = lazy(() => import('../pages/ResetPassword'))
 const Dashboard = lazy(() => import('../pages/Dashboard'))
 const QuoteRequests = lazy(() => import('../pages/QuoteRequests'))
 const QuoteDetails = lazy(() => import('../pages/QuoteDetails'))
@@ -27,6 +28,14 @@ export default function AppRoutes() {
         element={
           <Suspense fallback={<PageFallback />}>
             <Login />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/reset-password"
+        element={
+          <Suspense fallback={<PageFallback />}>
+            <ResetPassword />
           </Suspense>
         }
       />
@@ -60,7 +69,7 @@ export default function AppRoutes() {
               </Suspense>
             }
           />
-          {/* Admin-only routes — standard users are redirected to their portal */}
+          {/* Admin-only routes - standard users are redirected to their portal */}
           <Route
             path="/quotes"
             element={

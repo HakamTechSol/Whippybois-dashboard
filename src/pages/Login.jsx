@@ -7,6 +7,7 @@ import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { isSupabaseConfigured } from '../api/apiClient'
 import Spinner from '../components/Spinner'
+import { getSupabaseAuthClient } from '../lib/supabaseAuthClient'
 
 export default function Login() {
   const { token, login, demoLogin } = useAuth()
@@ -15,10 +16,19 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [demoing, setDemoing] = useState(false)
+  const [resetMode, setResetMode] = useState(false)
+  const [resetSent, setResetSent] = useState(false)
+  const [resetSubmitting, setResetSubmitting] = useState(false)
   const {
     register,
     handleSubmit,
     formState: { errors },
+  } = useForm()
+  const {
+    register: registerReset,
+    handleSubmit: handleResetSubmit,
+    formState: { errors: resetErrors },
+    reset: resetResetForm,
   } = useForm()
 
   const from = location.state?.from?.pathname || '/dashboard'
@@ -51,6 +61,37 @@ export default function Login() {
     }
   }
 
+  const onResetPassword = handleResetSubmit(async (values) => {
+    setResetSubmitting(true)
+    try {
+      const supabase = getSupabaseAuthClient()
+      if (!supabase) {
+        throw new Error(
+          'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file.',
+        )
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(values.resetEmail, {
+        redirectTo: 'https://dashboard.whippybois.com/reset-password',
+      })
+
+      if (error) throw error
+
+      setResetSent(true)
+      resetResetForm()
+    } catch (err) {
+      const message = err?.message || 'Unable to send reset link. Please try again.'
+      toast.error(typeof message === 'string' ? message : 'Unable to send reset link.')
+    } finally {
+      setResetSubmitting(false)
+    }
+  })
+
+  const showLoginMode = () => {
+    setResetMode(false)
+    setResetSent(false)
+  }
+
   const inputClass =
     'h-12 w-full rounded-xl border border-slate-200 bg-white pl-12 pr-12 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100'
 
@@ -79,10 +120,12 @@ export default function Login() {
               className="h-20 w-20 object-contain drop-shadow-md sm:h-24 sm:w-24"
             />
             <h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Welcome back
+              {resetMode ? 'Reset password' : 'Welcome back'}
             </h1>
             <p className="mt-2 max-w-xs text-sm text-slate-500">
-              Sign in to your Whippybois account.
+              {resetMode
+                ? 'Enter your email and we will send you a password reset link.'
+                : 'Sign in to your Whippybois account.'}
             </p>
           </div>
 
@@ -101,85 +144,159 @@ export default function Login() {
             </motion.div>
           )}
 
-          <form onSubmit={onLogin} className="mt-8 space-y-4">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Email address
-              </label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  className={inputClass}
-                  {...register('email', {
-                    required: 'Email is required',
-                    pattern: {
-                      value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                      message: 'Enter a valid email address',
-                    },
-                  })}
-                />
-              </div>
-              {errors.email && (
-                <p className="mt-1.5 text-xs font-medium text-rose-600">
-                  {errors.email.message}
-                </p>
+          {resetMode ? (
+            <form onSubmit={onResetPassword} className="mt-8 space-y-4">
+              {resetSent && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3">
+                  <p className="text-xs leading-relaxed text-emerald-700">
+                    If an account exists with this email, a password reset link has been
+                    sent. Please check your inbox.
+                  </p>
+                </div>
               )}
-            </div>
 
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-sm font-medium text-slate-700">Password</label>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="text-xs font-semibold text-indigo-600 transition hover:text-indigo-800"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </div>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  className={inputClass}
-                  {...register('password', { required: 'Password is required' })}
-                />
-                {showPassword ? (
-                  <EyeOff className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                ) : (
-                  <Eye className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    className={inputClass}
+                    {...registerReset('resetEmail', {
+                      required: 'Email is required',
+                      pattern: {
+                        value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                        message: 'Enter a valid email address',
+                      },
+                    })}
+                  />
+                </div>
+                {resetErrors.resetEmail && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-600">
+                    {resetErrors.resetEmail.message}
+                  </p>
                 )}
               </div>
-              {errors.password && (
-                <p className="mt-1.5 text-xs font-medium text-rose-600">
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Signing in…
-                </>
-              ) : (
-                'Sign in'
-              )}
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={resetSubmitting}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
+              >
+                {resetSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Sending reset link...
+                  </>
+                ) : (
+                  'Send reset link'
+                )}
+              </button>
 
-          {!isSupabaseConfigured && (
+              <button
+                type="button"
+                onClick={showLoginMode}
+                className="w-full text-center text-xs font-semibold text-indigo-600 transition hover:text-indigo-800"
+              >
+                Back to login
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={onLogin} className="mt-8 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    className={inputClass}
+                    {...register('email', {
+                      required: 'Email is required',
+                      pattern: {
+                        value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                        message: 'Enter a valid email address',
+                      },
+                    })}
+                  />
+                </div>
+                {errors.email && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-600">
+                    {errors.email.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-sm font-medium text-slate-700">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-xs font-semibold text-indigo-600 transition hover:text-indigo-800"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="********"
+                    className={inputClass}
+                    {...register('password', { required: 'Password is required' })}
+                  />
+                  {showPassword ? (
+                    <EyeOff className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  ) : (
+                    <Eye className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  )}
+                </div>
+                <div className="mt-1.5 flex items-start justify-between gap-3">
+                  {errors.password ? (
+                    <p className="text-xs font-medium text-rose-600">
+                      {errors.password.message}
+                    </p>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setResetMode(true)}
+                    className="shrink-0 text-xs font-semibold text-indigo-600 transition hover:text-indigo-800"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  'Sign in'
+                )}
+              </button>
+            </form>
+          )}
+
+          {!resetMode && !isSupabaseConfigured && (
             <div className="mt-5">
               <div className="flex items-center gap-3">
                 <span className="h-px flex-1 bg-slate-200" />
@@ -201,7 +318,7 @@ export default function Login() {
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-400">
-          © {new Date().getFullYear()} Whippybois Entertainment LLC
+          &copy; {new Date().getFullYear()} Whippy Bois Ltd
         </p>
       </motion.div>
     </div>
