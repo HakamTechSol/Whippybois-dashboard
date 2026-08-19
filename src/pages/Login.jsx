@@ -32,6 +32,7 @@ export default function Login() {
   } = useForm()
 
   const from = location.state?.from?.pathname || '/dashboard'
+  const resetRedirectTo = new URL('reset-password', window.location.origin + import.meta.env.BASE_URL).toString()
 
   if (token) return <Navigate to="/dashboard" replace />
 
@@ -72,7 +73,7 @@ export default function Login() {
       }
 
       const { error } = await supabase.auth.resetPasswordForEmail(values.resetEmail, {
-        redirectTo: 'https://dashboard.whippybois.com/reset-password',
+        redirectTo: resetRedirectTo,
       })
 
       if (error) throw error

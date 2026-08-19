@@ -39,6 +39,14 @@ export default function AppRoutes() {
           </Suspense>
         }
       />
+      <Route
+        path="/dashboard/reset-password"
+        element={
+          <Suspense fallback={<PageFallback />}>
+            <ResetPassword />
+          </Suspense>
+        }
+      />
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
           <Route
