@@ -92,34 +92,28 @@ export async function fetchStatusHistory(id) {
   return getMockStatusHistory(id)
 }
 
-export async function acceptQuote(id, payload) {
+export async function sendQuote(id, payload) {
+  const patch = {
+    status: 'quote_sent',
+    quoted_amount: payload.quoted_amount,
+    deposit_or_full: payload.deposit_or_full,
+    quote_sent_at: new Date().toISOString(),
+    admin_notes: payload.admin_notes ?? '',
+  }
+
   if (isSupabaseConfigured) {
-    const updated = await quotesApi.acceptQuote(id, { status: 'accepted', ...payload })
+    const current = await quotesApi.getQuote(id)
+    const updated = await quotesApi.sendQuote(id, patch)
     await quotesApi.recordStatusChange({
       quoteId: id,
-      fromStatus: 'pending',
-      toStatus: 'accepted',
+      fromStatus: current?.status ?? 'pending',
+      toStatus: 'quote_sent',
       note: payload.admin_notes,
     })
     return updated
   }
   await delay(350)
-  return updateMockQuote(id, { status: 'accepted', ...payload })
-}
-
-export async function rejectQuote(id, payload) {
-  if (isSupabaseConfigured) {
-    const updated = await quotesApi.rejectQuote(id, { status: 'rejected', ...payload })
-    await quotesApi.recordStatusChange({
-      quoteId: id,
-      fromStatus: 'pending',
-      toStatus: 'rejected',
-      note: payload.rejection_reason,
-    })
-    return updated
-  }
-  await delay(350)
-  return updateMockQuote(id, { status: 'rejected', ...payload })
+  return updateMockQuote(id, patch)
 }
 
 export async function fetchQuoteStats() {

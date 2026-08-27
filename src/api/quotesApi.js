@@ -1,7 +1,7 @@
 import { restClient } from './apiClient'
 
 export const QUOTE_SELECT =
-  'id,reference_id,customer_name,email,phone,event_type,event_date,event_time,duration,guest_count,location,budget,status,message,quoted_amount,payment_type,admin_notes,rejection_reason,created_at,updated_at'
+  'id,reference_id,customer_name,email,phone,event_type,event_date,event_time,duration,guest_count,location,budget,status,message,quoted_amount,deposit_or_full,quote_sent_at,admin_notes,rejection_reason,created_at,updated_at'
 
 function parseTotal(response) {
   const range = response.headers['content-range']
@@ -89,14 +89,7 @@ export async function createQuote(payload) {
   return data?.[0] ?? null
 }
 
-export async function acceptQuote(id, payload) {
-  const { data } = await restClient.patch(`/quote_requests?id=eq.${id}`, payload, {
-    headers: { Prefer: 'return=representation' },
-  })
-  return data?.[0] ?? null
-}
-
-export async function rejectQuote(id, payload) {
+export async function sendQuote(id, payload) {
   const { data } = await restClient.patch(`/quote_requests?id=eq.${id}`, payload, {
     headers: { Prefer: 'return=representation' },
   })

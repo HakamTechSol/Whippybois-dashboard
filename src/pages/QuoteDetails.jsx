@@ -4,17 +4,17 @@ import toast from 'react-hot-toast'
 import {
   ArrowLeft,
   Calendar,
-  Check,
   Clock,
   DollarSign,
   History,
   Mail,
   MapPin,
   MessageSquare,
+  Pencil,
   Phone,
+  Send,
   Tag,
   Users,
-  X,
 } from 'lucide-react'
 import { useQuote } from '../hooks/useQuote'
 import { getErrorMessage } from '../api/apiClient'
@@ -24,8 +24,7 @@ import InfoItem from '../components/InfoItem'
 import StatusBadge from '../components/StatusBadge'
 import Spinner from '../components/Spinner'
 import EmptyState from '../components/EmptyState'
-import AcceptQuoteModal from '../components/AcceptQuoteModal'
-import RejectQuoteModal from '../components/RejectQuoteModal'
+import SendQuoteModal from '../components/SendQuoteModal'
 import { PAYMENT_TYPE_LABELS } from '../utils/constants'
 import {
   formatCurrency,
@@ -36,27 +35,17 @@ import {
 
 export default function QuoteDetails() {
   const { id } = useParams()
-  const { quote, history, loading, error, submitting, acceptQuote, rejectQuote } =
-    useQuote(id)
+  const { quote, history, loading, error, submitting, sendQuote } = useQuote(id)
 
-  const [acceptOpen, setAcceptOpen] = useState(false)
-  const [rejectOpen, setRejectOpen] = useState(false)
+  const [sendOpen, setSendOpen] = useState(false)
 
-  const handleAccept = async (payload) => {
+  const handleSend = async (payload) => {
     try {
-      await acceptQuote(payload)
-      toast.success('Quote accepted')
-      setAcceptOpen(false)
-    } catch (err) {
-      toast.error(getErrorMessage(err))
-    }
-  }
-
-  const handleReject = async (payload) => {
-    try {
-      await rejectQuote(payload)
-      toast.success('Quote rejected')
-      setRejectOpen(false)
+      await sendQuote(payload)
+      toast.success(
+        quote.status === 'quote_sent' ? 'Quote revised' : 'Quote sent to customer',
+      )
+      setSendOpen(false)
     } catch (err) {
       toast.error(getErrorMessage(err))
     }
@@ -94,6 +83,7 @@ export default function QuoteDetails() {
   }
 
   const isPending = quote.status === 'pending'
+  const isQuoteSent = quote.status === 'quote_sent'
 
   return (
     <div>
@@ -114,24 +104,24 @@ export default function QuoteDetails() {
           <div className="flex items-center gap-2">
             <StatusBadge status={quote.status} />
             {isPending && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setRejectOpen(true)}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-600 shadow-sm transition hover:bg-rose-50"
-                >
-                  <X className="h-4 w-4" />
-                  Reject
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAcceptOpen(true)}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-emerald-600/30 transition hover:bg-emerald-700"
-                >
-                  <Check className="h-4 w-4" />
-                  Accept Quote
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => setSendOpen(true)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-700"
+              >
+                <Send className="h-4 w-4" />
+                Send Quote
+              </button>
+            )}
+            {isQuoteSent && (
+              <button
+                type="button"
+                onClick={() => setSendOpen(true)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-600 shadow-sm transition hover:bg-indigo-50"
+              >
+                <Pencil className="h-4 w-4" />
+                Revise Quote
+              </button>
             )}
           </div>
         }
@@ -142,24 +132,37 @@ export default function QuoteDetails() {
           className={`mb-6 rounded-2xl border p-5 shadow-card ${
             quote.status === 'accepted'
               ? 'border-emerald-200 bg-emerald-50/60'
-              : 'border-rose-200 bg-rose-50/60'
+              : quote.status === 'quote_sent'
+                ? 'border-blue-200 bg-blue-50/60'
+                : 'border-rose-200 bg-rose-50/60'
           }`}
         >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {quote.status === 'accepted' ? 'Quoted Amount' : 'Rejected'}
+                {quote.status === 'accepted'
+                  ? 'Quoted Amount'
+                  : quote.status === 'quote_sent'
+                    ? 'Quote Sent — Awaiting Customer'
+                    : 'Rejected'}
               </p>
-              {quote.status === 'accepted' && (
+              {quote.status !== 'rejected' && (
                 <p className="mt-1 text-2xl font-bold text-slate-900">
                   {formatCurrency(quote.quoted_amount)}
                   <span className="ml-2 text-sm font-medium text-slate-500">
-                    {quote.payment_type ? `· ${PAYMENT_TYPE_LABELS[quote.payment_type]}` : ''}
+                    {quote.deposit_or_full
+                      ? `· ${PAYMENT_TYPE_LABELS[quote.deposit_or_full]}`
+                      : ''}
                   </span>
                 </p>
               )}
               {quote.status === 'rejected' && quote.rejection_reason && (
                 <p className="mt-1 text-sm text-slate-700">{quote.rejection_reason}</p>
+              )}
+              {quote.status === 'quote_sent' && quote.quote_sent_at && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Sent {formatDateTime(quote.quote_sent_at)}
+                </p>
               )}
             </div>
             {quote.admin_notes && (
@@ -222,7 +225,9 @@ export default function QuoteDetails() {
                           ? 'bg-emerald-500'
                           : entry.to_status === 'rejected'
                             ? 'bg-rose-500'
-                            : 'bg-amber-500'
+                            : entry.to_status === 'quote_sent'
+                              ? 'bg-blue-500'
+                              : 'bg-amber-500'
                       }`}
                     />
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -230,7 +235,9 @@ export default function QuoteDetails() {
                         <p className="text-sm font-semibold capitalize text-slate-900">
                           {entry.to_status === 'pending'
                             ? 'Request submitted'
-                            : `Quote ${entry.to_status}`}
+                            : entry.to_status === 'quote_sent'
+                              ? 'Quote sent to customer'
+                              : `Quote ${entry.to_status}`}
                         </p>
                         {entry.note && (
                           <p className="mt-0.5 text-sm text-slate-500">{entry.note}</p>
@@ -251,20 +258,13 @@ export default function QuoteDetails() {
         </div>
       </div>
 
-      <AcceptQuoteModal
-        open={acceptOpen}
-        onClose={() => setAcceptOpen(false)}
+      <SendQuoteModal
+        open={sendOpen}
+        onClose={() => setSendOpen(false)}
         quote={quote}
+        mode={quote.status === 'quote_sent' ? 'revise' : 'send'}
         submitting={submitting}
-        onSubmit={handleAccept}
-      />
-
-      <RejectQuoteModal
-        open={rejectOpen}
-        onClose={() => setRejectOpen(false)}
-        quote={quote}
-        submitting={submitting}
-        onSubmit={handleReject}
+        onSubmit={handleSend}
       />
     </div>
   )

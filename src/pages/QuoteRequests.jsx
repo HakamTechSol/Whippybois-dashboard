@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { motion } from 'framer-motion'
-import { Check, Eye, Inbox, RefreshCw, X } from 'lucide-react'
+import { Eye, Inbox, Pencil, RefreshCw, Send } from 'lucide-react'
 import { useQuotes } from '../hooks/useQuotes'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { getErrorMessage } from '../api/apiClient'
@@ -13,8 +13,7 @@ import DataTable from '../components/DataTable'
 import Pagination from '../components/Pagination'
 import StatusBadge from '../components/StatusBadge'
 import EmptyState from '../components/EmptyState'
-import AcceptQuoteModal from '../components/AcceptQuoteModal'
-import RejectQuoteModal from '../components/RejectQuoteModal'
+import SendQuoteModal from '../components/SendQuoteModal'
 import { STATUS_FILTER_OPTIONS } from '../utils/constants'
 import {
   formatCurrency,
@@ -24,7 +23,7 @@ import {
   truncate,
 } from '../utils/formatters'
 
-function QuoteCard({ quote, index, onAccept, onReject }) {
+function QuoteCard({ quote, index, onSend }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }}
@@ -80,26 +79,26 @@ function QuoteCard({ quote, index, onAccept, onReject }) {
           View
         </Link>
         {quote.status === 'pending' && (
-          <>
-            <button
-              type="button"
-              onClick={() => onAccept(quote)}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100 active:scale-[0.95]"
-              title="Accept quote"
-              aria-label={`Accept ${quote.reference_id}`}
-            >
-              <Check className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onReject(quote)}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100 active:scale-[0.95]"
-              title="Reject quote"
-              aria-label={`Reject ${quote.reference_id}`}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => onSend(quote)}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600 transition hover:bg-indigo-100 active:scale-[0.95]"
+            title="Send quote"
+            aria-label={`Send quote ${quote.reference_id}`}
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        )}
+        {quote.status === 'quote_sent' && (
+          <button
+            type="button"
+            onClick={() => onSend(quote)}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-indigo-200 bg-white text-indigo-600 transition hover:bg-indigo-50 active:scale-[0.95]"
+            title="Revise quote"
+            aria-label={`Revise quote ${quote.reference_id}`}
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
         )}
       </div>
     </motion.div>
@@ -151,14 +150,12 @@ export default function QuoteRequests() {
     sortBy,
     sortDir,
     handleSort,
-    acceptQuote,
-    rejectQuote,
+    sendQuote,
     reload,
   } = useQuotes({ pageSize: 10 })
 
   const [selectedQuote, setSelectedQuote] = useState(null)
-  const [acceptOpen, setAcceptOpen] = useState(false)
-  const [rejectOpen, setRejectOpen] = useState(false)
+  const [sendOpen, setSendOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const searchTimer = useRef(null)
 
@@ -169,36 +166,21 @@ export default function QuoteRequests() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, status, dateFrom, dateTo])
 
-  const openAccept = (quote) => {
+  const openSend = (quote) => {
     setSelectedQuote(quote)
-    setAcceptOpen(true)
+    setSendOpen(true)
   }
 
-  const openReject = (quote) => {
-    setSelectedQuote(quote)
-    setRejectOpen(true)
-  }
-
-  const handleAccept = async (payload) => {
+  const handleSend = async (payload) => {
     setSubmitting(true)
     try {
-      await acceptQuote(selectedQuote.id, payload)
-      toast.success(`Quote ${selectedQuote.reference_id} accepted`)
-      setAcceptOpen(false)
-      setSelectedQuote(null)
-    } catch (err) {
-      toast.error(getErrorMessage(err))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleReject = async (payload) => {
-    setSubmitting(true)
-    try {
-      await rejectQuote(selectedQuote.id, payload)
-      toast.success(`Quote ${selectedQuote.reference_id} rejected`)
-      setRejectOpen(false)
+      await sendQuote(selectedQuote.id, payload)
+      toast.success(
+        selectedQuote.status === 'quote_sent'
+          ? `Quote ${selectedQuote.reference_id} revised`
+          : `Quote ${selectedQuote.reference_id} sent`,
+      )
+      setSendOpen(false)
       setSelectedQuote(null)
     } catch (err) {
       toast.error(getErrorMessage(err))
@@ -325,24 +307,24 @@ export default function QuoteRequests() {
             <Eye className="h-4 w-4" />
           </Link>
           {q.status === 'pending' && (
-            <>
-              <button
-                type="button"
-                onClick={() => openAccept(q)}
-                className="grid h-8 w-8 place-items-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100"
-                title="Accept quote"
-              >
-                <Check className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => openReject(q)}
-                className="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100"
-                title="Reject quote"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => openSend(q)}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-600 transition hover:bg-indigo-100"
+              title="Send quote"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          )}
+          {q.status === 'quote_sent' && (
+            <button
+              type="button"
+              onClick={() => openSend(q)}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-indigo-200 bg-white text-indigo-600 transition hover:bg-indigo-50"
+              title="Revise quote"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
           )}
         </div>
       ),
@@ -446,8 +428,7 @@ export default function QuoteRequests() {
                     key={quote.id}
                     quote={quote}
                     index={index}
-                    onAccept={openAccept}
-                    onReject={openReject}
+                    onSend={openSend}
                   />
                 ))}
               </div>
@@ -458,26 +439,16 @@ export default function QuoteRequests() {
         <Pagination page={page} pageSize={10} total={total} onPageChange={setPage} />
       </div>
 
-      <AcceptQuoteModal
-        open={acceptOpen}
+      <SendQuoteModal
+        open={sendOpen}
         onClose={() => {
-          setAcceptOpen(false)
+          setSendOpen(false)
           setSelectedQuote(null)
         }}
         quote={selectedQuote}
+        mode={selectedQuote?.status === 'quote_sent' ? 'revise' : 'send'}
         submitting={submitting}
-        onSubmit={handleAccept}
-      />
-
-      <RejectQuoteModal
-        open={rejectOpen}
-        onClose={() => {
-          setRejectOpen(false)
-          setSelectedQuote(null)
-        }}
-        quote={selectedQuote}
-        submitting={submitting}
-        onSubmit={handleReject}
+        onSubmit={handleSend}
       />
     </div>
   )

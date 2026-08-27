@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getErrorMessage } from '../api/apiClient'
 import {
-  acceptQuote as acceptQuoteService,
   fetchQuote,
   fetchStatusHistory,
-  rejectQuote as rejectQuoteService,
+  sendQuote as sendQuoteService,
 } from '../services/quoteService'
 import { useAutoRefresh } from './useAutoRefresh'
 
@@ -48,29 +47,12 @@ export function useQuote(id) {
 
   useAutoRefresh(() => reload({ silent: true }), 30000)
 
-  const acceptQuote = useCallback(
+  const sendQuote = useCallback(
     async (payload) => {
       if (!quote) return null
       setSubmitting(true)
       try {
-        await acceptQuoteService(quote.id, payload)
-        await reload()
-        return true
-      } catch (err) {
-        throw new Error(getErrorMessage(err))
-      } finally {
-        setSubmitting(false)
-      }
-    },
-    [quote, reload],
-  )
-
-  const rejectQuote = useCallback(
-    async (payload) => {
-      if (!quote) return null
-      setSubmitting(true)
-      try {
-        await rejectQuoteService(quote.id, payload)
+        await sendQuoteService(quote.id, payload)
         await reload()
         return true
       } catch (err) {
@@ -88,8 +70,7 @@ export function useQuote(id) {
     loading,
     error,
     submitting,
-    acceptQuote,
-    rejectQuote,
+    sendQuote,
     reload,
   }
 }

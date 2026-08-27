@@ -1,13 +1,19 @@
 export const APP_NAME = 'Whippybois Admin'
 
-export const STATUSES = ['pending', 'accepted', 'rejected']
+export const STATUSES = ['pending', 'quote_sent', 'accepted', 'rejected']
 
 export const STATUS_CONFIG = {
   pending: {
     label: 'Pending',
-    badge: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-    dot: 'bg-amber-500',
-    solid: 'bg-amber-500',
+    badge: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+    dot: 'bg-slate-400',
+    solid: 'bg-slate-400',
+  },
+  quote_sent: {
+    label: 'Awaiting Customer',
+    badge: 'bg-blue-50 text-blue-700 ring-blue-600/20',
+    dot: 'bg-blue-500',
+    solid: 'bg-blue-500',
   },
   accepted: {
     label: 'Accepted',
@@ -47,6 +53,7 @@ export const PAYMENT_TYPE_LABELS = {
 export const STATUS_FILTER_OPTIONS = [
   { value: 'all', label: 'All Statuses' },
   { value: 'pending', label: 'Pending' },
+  { value: 'quote_sent', label: 'Awaiting Customer' },
   { value: 'accepted', label: 'Accepted' },
   { value: 'rejected', label: 'Rejected' },
 ]

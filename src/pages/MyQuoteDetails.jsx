@@ -85,24 +85,37 @@ export default function MyQuoteDetails() {
           className={`mb-6 rounded-2xl border p-5 shadow-card ${
             quote.status === 'accepted'
               ? 'border-emerald-200 bg-emerald-50/60'
-              : 'border-rose-200 bg-rose-50/60'
+              : quote.status === 'quote_sent'
+                ? 'border-blue-200 bg-blue-50/60'
+                : 'border-rose-200 bg-rose-50/60'
           }`}
         >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {quote.status === 'accepted' ? 'Quoted Amount' : 'Rejected'}
+                {quote.status === 'accepted'
+                  ? 'Quoted Amount'
+                  : quote.status === 'quote_sent'
+                    ? 'Quote Sent — Awaiting Your Response'
+                    : 'Rejected'}
               </p>
-              {quote.status === 'accepted' && (
+              {quote.status !== 'rejected' && (
                 <p className="mt-1 text-2xl font-bold text-slate-900">
                   {formatCurrency(quote.quoted_amount)}
                   <span className="ml-2 text-sm font-medium text-slate-500">
-                    {quote.payment_type ? `· ${PAYMENT_TYPE_LABELS[quote.payment_type]}` : ''}
+                    {quote.deposit_or_full
+                      ? `· ${PAYMENT_TYPE_LABELS[quote.deposit_or_full]}`
+                      : ''}
                   </span>
                 </p>
               )}
               {quote.status === 'rejected' && quote.rejection_reason && (
                 <p className="mt-1 text-sm text-slate-700">{quote.rejection_reason}</p>
+              )}
+              {quote.status === 'quote_sent' && quote.quote_sent_at && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Sent {formatDateTime(quote.quote_sent_at)}
+                </p>
               )}
             </div>
             {quote.admin_notes && (
@@ -165,7 +178,9 @@ export default function MyQuoteDetails() {
                           ? 'bg-emerald-500'
                           : entry.to_status === 'rejected'
                             ? 'bg-rose-500'
-                            : 'bg-amber-500'
+                            : entry.to_status === 'quote_sent'
+                              ? 'bg-blue-500'
+                              : 'bg-amber-500'
                       }`}
                     />
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -173,7 +188,9 @@ export default function MyQuoteDetails() {
                         <p className="text-sm font-semibold capitalize text-slate-900">
                           {entry.to_status === 'pending'
                             ? 'Request submitted'
-                            : `Quote ${entry.to_status}`}
+                            : entry.to_status === 'quote_sent'
+                              ? 'Quote sent to you'
+                              : `Quote ${entry.to_status}`}
                         </p>
                         {entry.note && (
                           <p className="mt-0.5 text-sm text-slate-500">{entry.note}</p>

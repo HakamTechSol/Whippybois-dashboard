@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getErrorMessage } from '../api/apiClient'
 import {
-  acceptQuote as acceptQuoteService,
   fetchQuotes,
-  rejectQuote as rejectQuoteService,
+  sendQuote as sendQuoteService,
 } from '../services/quoteService'
 import { useAutoRefresh } from './useAutoRefresh'
 
@@ -66,17 +65,9 @@ export function useQuotes({ pageSize = 10 } = {}) {
     [sortBy],
   )
 
-  const acceptQuote = useCallback(
+  const sendQuote = useCallback(
     async (id, payload) => {
-      await acceptQuoteService(id, payload)
-      await reload()
-    },
-    [reload],
-  )
-
-  const rejectQuote = useCallback(
-    async (id, payload) => {
-      await rejectQuoteService(id, payload)
+      await sendQuoteService(id, payload)
       await reload()
     },
     [reload],
@@ -100,8 +91,7 @@ export function useQuotes({ pageSize = 10 } = {}) {
     sortBy,
     sortDir,
     handleSort,
-    acceptQuote,
-    rejectQuote,
+    sendQuote,
     reload,
   }
 }

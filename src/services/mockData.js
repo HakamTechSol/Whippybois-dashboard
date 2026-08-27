@@ -47,7 +47,7 @@ const RAW_QUOTES = [
     budget: 6400,
     status: 'accepted',
     quoted_amount: 6200,
-    payment_type: 'deposit',
+    deposit_or_full: 'deposit',
     admin_notes: 'Confirmed package includes DJ, uplighting and a small dance floor.',
     message: '30th birthday party. DJ, basic lighting and a small dance floor would be great.',
   },
@@ -135,7 +135,7 @@ const RAW_QUOTES = [
     budget: 7500,
     status: 'accepted',
     quoted_amount: 7300,
-    payment_type: 'full',
+    deposit_or_full: 'full',
     admin_notes: 'Full payment received. DJ + LED bar setup booked.',
     message: 'House party with DJ. Need a powerful speaker setup and LED dance floor accents.',
   },
@@ -251,7 +251,7 @@ const RAW_QUOTES = [
     budget: 14900,
     status: 'accepted',
     quoted_amount: 14500,
-    payment_type: 'deposit',
+    deposit_or_full: 'deposit',
     admin_notes: 'Deposit received. Ceremony + reception package confirmed.',
     message: 'Classic ballroom wedding with a live string quartet and subtle uplighting.',
   },
@@ -353,6 +353,17 @@ function buildStatusHistory(quote, index) {
       created_at: quote.created_at,
     },
   ]
+  if (quote.status === 'quote_sent') {
+    history.push({
+      id: `h-${quote.id}-2`,
+      quote_id: quote.id,
+      from_status: 'pending',
+      to_status: 'quote_sent',
+      note: quote.admin_notes || 'Quote sent to customer',
+      actor: 'Admin',
+      created_at: new Date(new Date(quote.created_at).getTime() + (index + 1) * 3600000).toISOString(),
+    })
+  }
   if (quote.status === 'accepted') {
     history.push({
       id: `h-${quote.id}-2`,
@@ -360,7 +371,7 @@ function buildStatusHistory(quote, index) {
       from_status: 'pending',
       to_status: 'accepted',
       note: quote.admin_notes || 'Quote accepted',
-      actor: 'Admin',
+      actor: 'Customer',
       created_at: new Date(new Date(quote.created_at).getTime() + (index + 1) * 3600000).toISOString(),
     })
   }
@@ -371,7 +382,7 @@ function buildStatusHistory(quote, index) {
       from_status: 'pending',
       to_status: 'rejected',
       note: quote.rejection_reason || 'Quote rejected',
-      actor: 'Admin',
+      actor: 'Customer',
       created_at: new Date(new Date(quote.created_at).getTime() + (index + 1) * 3600000).toISOString(),
     })
   }
@@ -392,7 +403,7 @@ function buildQuotes() {
       created_at: daysAgo(createdOffset === 0 ? 0.2 : createdOffset),
       updated_at: daysAgo(createdOffset === 0 ? 0.1 : createdOffset),
       quoted_amount: raw.quoted_amount ?? null,
-      payment_type: raw.payment_type ?? null,
+      deposit_or_full: raw.deposit_or_full ?? null,
       admin_notes: raw.admin_notes ?? '',
       rejection_reason: raw.rejection_reason ?? '',
     }
@@ -422,12 +433,13 @@ export function updateMockQuote(id, patch) {
   const target = String(id)
   const index = quotes.findIndex((q) => String(q.id) === target)
   if (index === -1) return null
+  const previousStatus = quotes[index].status
   const updated = { ...quotes[index], ...patch, updated_at: new Date().toISOString() }
   quotes[index] = updated
   history.push({
     id: `h-${id}-${history.length + 1}`,
     quote_id: target,
-    from_status: 'pending',
+    from_status: previousStatus,
     to_status: patch.status,
     note: patch.admin_notes || patch.rejection_reason || '',
     actor: 'Admin',
@@ -445,7 +457,7 @@ export function createMockQuote(payload) {
     ...payload,
     status: 'pending',
     quoted_amount: null,
-    payment_type: null,
+    deposit_or_full: null,
     admin_notes: '',
     rejection_reason: '',
     created_at: new Date().toISOString(),

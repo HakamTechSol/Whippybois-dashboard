@@ -8,7 +8,14 @@ import { formatCurrency } from '../utils/formatters'
 const inputClass =
   'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100'
 
-export default function AcceptQuoteModal({ open, onClose, quote, submitting, onSubmit }) {
+export default function SendQuoteModal({
+  open,
+  onClose,
+  quote,
+  mode = 'send',
+  submitting,
+  onSubmit,
+}) {
   const {
     register,
     handleSubmit,
@@ -16,12 +23,14 @@ export default function AcceptQuoteModal({ open, onClose, quote, submitting, onS
     formState: { errors },
   } = useForm()
 
+  const isRevise = mode === 'revise'
+
   useEffect(() => {
     if (open) {
       reset({
-        quoted_amount: quote?.budget ?? '',
-        payment_type: 'deposit',
-        admin_notes: '',
+        quoted_amount: quote?.quoted_amount ?? quote?.budget ?? '',
+        deposit_or_full: quote?.deposit_or_full ?? 'deposit',
+        admin_notes: quote?.admin_notes ?? '',
       })
     }
   }, [open, quote, reset])
@@ -29,7 +38,7 @@ export default function AcceptQuoteModal({ open, onClose, quote, submitting, onS
   const submit = handleSubmit((values) => {
     onSubmit({
       quoted_amount: Number(values.quoted_amount),
-      payment_type: values.payment_type,
+      deposit_or_full: values.deposit_or_full,
       admin_notes: values.admin_notes || '',
     })
   })
@@ -38,7 +47,7 @@ export default function AcceptQuoteModal({ open, onClose, quote, submitting, onS
     <Modal
       open={open}
       onClose={onClose}
-      title="Accept Quote"
+      title={isRevise ? 'Revise Quote' : 'Send Quote'}
       subtitle={
         quote?.reference_id
           ? `${quote.reference_id} — ${quote.customer_name}`
@@ -58,10 +67,10 @@ export default function AcceptQuoteModal({ open, onClose, quote, submitting, onS
             type="button"
             onClick={submit}
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-emerald-600/30 transition hover:bg-emerald-700 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-700 disabled:opacity-60"
           >
             {submitting && <Spinner className="h-4 w-4" />}
-            Confirm Acceptance
+            {isRevise ? 'Send Revised Quote' : 'Send Quote'}
           </button>
         </>
       }
@@ -89,7 +98,7 @@ export default function AcceptQuoteModal({ open, onClose, quote, submitting, onS
           </div>
           {quote?.budget ? (
             <p className="mt-1.5 text-xs text-slate-500">
-              Requested budget: {formatCurrency(quote.budget)}
+              Customer budget: {formatCurrency(quote.budget)}
             </p>
           ) : null}
           {errors.quoted_amount && (
@@ -113,7 +122,7 @@ export default function AcceptQuoteModal({ open, onClose, quote, submitting, onS
                   type="radio"
                   value={type.value}
                   className="h-4 w-4 accent-indigo-600"
-                  {...register('payment_type', { required: true })}
+                  {...register('deposit_or_full', { required: true })}
                 />
                 <span className="text-sm font-medium text-slate-700">{type.label}</span>
               </label>
@@ -130,6 +139,11 @@ export default function AcceptQuoteModal({ open, onClose, quote, submitting, onS
             {...register('admin_notes')}
           />
         </div>
+
+        <p className="rounded-xl bg-blue-50 px-3.5 py-2.5 text-xs text-blue-700">
+          Sending the quote emails the customer a link to accept or reject. The
+          decision is theirs — you can revise the amount while awaiting their response.
+        </p>
       </form>
     </Modal>
   )
