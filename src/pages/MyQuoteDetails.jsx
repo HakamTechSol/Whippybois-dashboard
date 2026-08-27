@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useQuote } from '../hooks/useQuote'
 import { getErrorMessage } from '../api/apiClient'
+import { useNotifications } from '../context/NotificationsContext'
 import { respondToQuote } from '../services/quoteService'
 import PageHeader from '../components/PageHeader'
 import Card from '../components/Card'
@@ -36,7 +37,14 @@ import {
 export default function MyQuoteDetails() {
   const { id } = useParams()
   const { quote, history, loading, error, reload } = useQuote(id)
+  const { notifications, markAsRead } = useNotifications()
   const [responding, setResponding] = useState(false)
+
+  useEffect(() => {
+    if (!quote?.id) return
+    const ids = notifications.filter((n) => n.quote_id === quote.id && !n.read).map((n) => n.id)
+    if (ids.length) markAsRead(ids)
+  }, [quote?.id, notifications, markAsRead])
 
   const handleRespond = async (decision, reason) => {
     setResponding(true)

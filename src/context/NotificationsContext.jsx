@@ -79,8 +79,9 @@ export function NotificationsProvider({ children }) {
 
   const userQuoteUpdateCount = useMemo(
     () =>
-      notifications.filter((n) => !n.read && ['quote_accepted', 'quote_rejected'].includes(n.type))
-        .length,
+      notifications.filter((n) =>
+        !n.read && ['quote_sent', 'quote_accepted', 'quote_rejected'].includes(n.type),
+      ).length,
     [notifications],
   )
 

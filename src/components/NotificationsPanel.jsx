@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { Bell, CheckCheck, FileText, Inbox, Sparkles, X, XCircle } from 'lucide-react'
+import { Bell, CheckCheck, FileText, Inbox, Send, Sparkles, X, XCircle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationsContext'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -8,6 +8,7 @@ import { formatRelativeTime } from '../utils/formatters'
 
 const TYPE_CONFIG = {
   new_quote_request: { icon: FileText, cls: 'bg-indigo-50 text-indigo-600' },
+  quote_sent: { icon: Send, cls: 'bg-blue-50 text-blue-600' },
   quote_accepted: { icon: Sparkles, cls: 'bg-emerald-50 text-emerald-600' },
   quote_rejected: { icon: XCircle, cls: 'bg-rose-50 text-rose-600' },
 }
