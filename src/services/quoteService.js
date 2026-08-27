@@ -116,6 +116,36 @@ export async function sendQuote(id, payload) {
   return updateMockQuote(id, patch)
 }
 
+/**
+ * Customer responds to a quote that was sent to them (status 'quote_sent').
+ * @param {string} id
+ * @param {'accepted' | 'rejected'} decision
+ * @param {{ rejection_reason?: string }} [extra]
+ */
+export async function respondToQuote(id, decision, extra = {}) {
+  const patch = { status: decision }
+  if (decision === 'accepted') patch.accepted_at = new Date().toISOString()
+  if (decision === 'rejected') {
+    patch.rejected_at = new Date().toISOString()
+    patch.rejection_reason = extra.rejection_reason ?? ''
+  }
+
+  if (isSupabaseConfigured) {
+    const current = await quotesApi.getQuote(id)
+    const updated = await quotesApi.updateQuoteStatus(id, patch)
+    await quotesApi.recordStatusChange({
+      quoteId: id,
+      fromStatus: current?.status ?? 'quote_sent',
+      toStatus: decision,
+      note: extra.rejection_reason || (decision === 'accepted' ? 'Accepted by customer' : 'Rejected by customer'),
+      actor: 'customer',
+    })
+    return updated
+  }
+  await delay(350)
+  return updateMockQuote(id, patch)
+}
+
 export async function fetchQuoteStats() {
   if (isSupabaseConfigured) return quotesApi.getQuoteStats()
   await delay(300)

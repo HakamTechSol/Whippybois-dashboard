@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import {
   ArrowLeft,
   Calendar,
+  Check,
   Clock,
   DollarSign,
   History,
@@ -11,8 +14,11 @@ import {
   Phone,
   Tag,
   Users,
+  X,
 } from 'lucide-react'
 import { useQuote } from '../hooks/useQuote'
+import { getErrorMessage } from '../api/apiClient'
+import { respondToQuote } from '../services/quoteService'
 import PageHeader from '../components/PageHeader'
 import Card from '../components/Card'
 import InfoItem from '../components/InfoItem'
@@ -29,7 +35,23 @@ import {
 
 export default function MyQuoteDetails() {
   const { id } = useParams()
-  const { quote, history, loading, error } = useQuote(id)
+  const { quote, history, loading, error, reload } = useQuote(id)
+  const [responding, setResponding] = useState(false)
+
+  const handleRespond = async (decision, reason) => {
+    setResponding(true)
+    try {
+      await respondToQuote(quote.id, decision, { rejection_reason: reason })
+      toast.success(
+        decision === 'accepted' ? 'You accepted the quote' : 'You rejected the quote',
+      )
+      reload()
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+    } finally {
+      setResponding(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -77,7 +99,33 @@ export default function MyQuoteDetails() {
       <PageHeader
         title={quote.reference_id}
         subtitle={`Submitted ${formatDateTime(quote.created_at)}`}
-        actions={<StatusBadge status={quote.status} />}
+        actions={
+          <div className="flex items-center gap-2">
+            <StatusBadge status={quote.status} />
+            {quote.status === 'quote_sent' && (
+              <>
+                <button
+                  type="button"
+                  disabled={responding}
+                  onClick={() => handleRespond('accepted')}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-emerald-600/30 transition hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  <Check className="h-4 w-4" />
+                  Accept Quote
+                </button>
+                <button
+                  type="button"
+                  disabled={responding}
+                  onClick={() => handleRespond('rejected')}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-rose-600/30 transition hover:bg-rose-700 disabled:opacity-60"
+                >
+                  <X className="h-4 w-4" />
+                  Reject Quote
+                </button>
+              </>
+            )}
+          </div>
+        }
       />
 
       {quote.status !== 'pending' && quote.quoted_amount != null && (

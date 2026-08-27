@@ -96,6 +96,13 @@ export async function sendQuote(id, payload) {
   return data?.[0] ?? null
 }
 
+export async function updateQuoteStatus(id, payload) {
+  const { data } = await restClient.patch(`/quote_requests?id=eq.${id}`, payload, {
+    headers: { Prefer: 'return=representation' },
+  })
+  return data?.[0] ?? null
+}
+
 export async function getStatusHistory(quoteId) {
   const params = new URLSearchParams({
     select: '*',
