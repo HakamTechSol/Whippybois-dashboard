@@ -1,0 +1,32 @@
+# Keep-alive ping for Supabase free-tier DB (auto-pauses after 7 days of inactivity).
+# Requires GitHub Secrets: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+# (already used by the deploy workflow).
+
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    - cron: '0 0 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        run: |
+          echo "Pinging Supabase at $(date -u)..."
+          HTTP_STATUS=$(curl -o /dev/null -s -w "%{http_code}" \
+            -X GET \
+            "${{ secrets.VITE_SUPABASE_URL }}/rest/v1/quote_requests?select=id&limit=1" \
+            -H "apikey: ${{ secrets.VITE_SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.VITE_SUPABASE_ANON_KEY }}")
+
+          echo "Response status: $HTTP_STATUS"
+
+          if [[ "$HTTP_STATUS" -ge 200 && "$HTTP_STATUS" -lt 300 ]]; then
+            echo "Ping succeeded."
+          else
+            echo "::error::Ping failed with status $HTTP_STATUS"
+            exit 1
+          fi
