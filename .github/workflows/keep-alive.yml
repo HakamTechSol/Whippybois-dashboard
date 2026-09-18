@@ -1,8 +1,9 @@
 # Keep-alive ping for Supabase free-tier DB (auto-pauses after 7 days of inactivity).
 # Uses the auth health endpoint, which wakes the DB and needs no table privileges
-# (the old ping to /rest/v1/quote_requests failed with 401 because the anon role
-# has no SELECT grant on that table).
-# Requires GitHub Secret: VITE_SUPABASE_URL (already used by the deploy workflow).
+# (the old ping to /rest/v1/quote_requests failed because the anon role has no
+# SELECT grant on that table). The gateway requires the apikey header on all
+# requests, so VITE_SUPABASE_ANON_KEY is still needed.
+# Requires GitHub Secrets: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.
 
 name: Supabase Keep-Alive
 
@@ -20,7 +21,8 @@ jobs:
           echo "Pinging Supabase at $(date -u)..."
           HTTP_STATUS=$(curl -o /dev/null -s -w "%{http_code}" \
             -X GET \
-            "${{ secrets.VITE_SUPABASE_URL }}/auth/v1/health")
+            "${{ secrets.VITE_SUPABASE_URL }}/auth/v1/health" \
+            -H "apikey: ${{ secrets.VITE_SUPABASE_ANON_KEY }}")
 
           echo "Response status: $HTTP_STATUS"
 
