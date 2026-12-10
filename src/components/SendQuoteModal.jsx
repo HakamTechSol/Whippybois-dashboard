@@ -141,8 +141,9 @@ export default function SendQuoteModal({
         </div>
 
         <p className="rounded-xl bg-blue-50 px-3.5 py-2.5 text-xs text-blue-700">
-          Sending the quote emails the customer a link to accept or reject. The
-          decision is theirs — you can revise the amount while awaiting their response.
+          After sending, a customer accept/reject link will appear on the quote page.
+          Share it by WhatsApp or email — the customer decides, and you can revise the
+          amount while awaiting their response.
         </p>
       </form>
     </Modal>

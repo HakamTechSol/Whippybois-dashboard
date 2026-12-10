@@ -1,74 +1,53 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { getToken, isSupabaseConfigured } from '../api/apiClient'
-import { getRealtimeClient } from '../lib/realtimeClient'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { isFirebaseConfigured } from '../api/apiClient'
+import { subscribeNotifications } from '../api/notificationsApi'
 import { fetchNotifications, markRead } from '../services/notificationService'
 import { useAuth } from './AuthContext'
 
 const NotificationsContext = createContext(null)
 
 export function NotificationsProvider({ children }) {
-  const { user } = useAuth()
+  const { user, isAdmin, demoMode } = useAuth()
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(true)
-  const channelRef = useRef(null)
 
   useEffect(() => {
     setNotifications([])
     setLoading(true)
 
-    if (!user?.email || !isSupabaseConfigured) {
+    if (!user?.email || !isFirebaseConfigured || demoMode) {
       setLoading(false)
       return undefined
     }
 
     let active = true
 
-    fetchNotifications()
-      .then((data) => {
+    const unsubscribe = subscribeNotifications(
+      user,
+      { isAdmin },
+      (items) => {
         if (!active) return
-        setNotifications(data)
+        setNotifications(items)
         setLoading(false)
-      })
-      .catch(() => {
-        if (active) setLoading(false)
-      })
-
-    const client = getRealtimeClient()
-    let channel = null
-    if (client) {
-      const token = getToken()
-      if (token) client.realtime.setAuth(token)
-
-      channel = client
-        .channel(`notifications:${user.id}`)
-        .on(
-          'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'notifications' },
-          (payload) => {
-            setNotifications((prev) => [payload.new, ...prev].slice(0, 50))
-          },
-        )
-        .on(
-          'postgres_changes',
-          { event: 'UPDATE', schema: 'public', table: 'notifications' },
-          (payload) => {
-            setNotifications((prev) =>
-              prev.map((n) => (n.id === payload.new.id ? { ...n, ...payload.new } : n)),
-            )
-          },
-        )
-        .subscribe()
-      channelRef.current = channel
-    }
+      },
+      () => {
+        if (!active) return
+        fetchNotifications(user, { isAdmin })
+          .then((items) => {
+            if (active) setNotifications(items)
+          })
+          .catch(() => {})
+          .finally(() => {
+            if (active) setLoading(false)
+          })
+      },
+    )
 
     return () => {
       active = false
-      if (channel) {
-        client?.removeChannel(channel)
-        channelRef.current = null
-      }
+      unsubscribe()
     }
-  }, [user?.id, user?.email])
+  }, [user, isAdmin, demoMode])
 
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications])
 
@@ -89,14 +68,14 @@ export function NotificationsProvider({ children }) {
     async (ids) => {
       const unread = ids.filter((id) => notifications.some((n) => n.id === id && !n.read))
       if (!unread.length) return
-      try {
-        await markRead(unread)
-      } catch {
-        // keep local state as-is if marking fails; next fetch will reconcile
-      }
       setNotifications((prev) => prev.map((n) => (unread.includes(n.id) ? { ...n, read: true } : n)))
+      try {
+        await markRead(unread, { user, isAdmin })
+      } catch {
+        // keep optimistic state; next snapshot will reconcile
+      }
     },
-    [notifications],
+    [notifications, user, isAdmin],
   )
 
   const markAllRead = useCallback(() => {

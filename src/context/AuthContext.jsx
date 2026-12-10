@@ -1,21 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { getToken, isSupabaseConfigured, setToken } from '../api/apiClient'
+import { onAuthStateChanged } from 'firebase/auth'
+import { isFirebaseConfigured } from '../api/apiClient'
 import {
   checkIsAdmin,
-  getSessionUser,
+  mapFirebaseUser,
   signIn as apiSignIn,
-  signOut as apiSignOut,
+  signOutUser,
 } from '../api/authApi'
+import { auth } from '../lib/firebase'
 import { mockAuthUser } from '../services/mockData'
 import { STORAGE_KEYS } from '../utils/constants'
 
 const AuthContext = createContext(null)
 
-// Determine admin status defensively: if the is_admin RPC fails for any reason,
-// treat the user as a standard customer rather than dropping the whole session.
-async function resolveAdminStatus() {
+async function resolveAdminStatus(firebaseUser) {
   try {
-    return await checkIsAdmin()
+    return await checkIsAdmin(firebaseUser)
   } catch {
     return false
   }
@@ -23,13 +23,12 @@ async function resolveAdminStatus() {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [token, setTokenState] = useState(() => getToken())
+  const [token, setTokenState] = useState(null)
   const [loading, setLoading] = useState(true)
   const [demoMode, setDemoMode] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
 
   const clearSession = useCallback(() => {
-    setToken(null)
     setTokenState(null)
     setUser(null)
     setDemoMode(false)
@@ -38,64 +37,52 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    const handleUnauthorized = () => clearSession()
-    window.addEventListener('auth:unauthorized', handleUnauthorized)
-    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized)
-  }, [clearSession])
-
-  useEffect(() => {
-    async function restoreSession() {
-      if (!isSupabaseConfigured) {
-        const saved = localStorage.getItem(STORAGE_KEYS.demoUser)
-        if (saved) {
-          try {
-            setUser(JSON.parse(saved))
-            setDemoMode(true)
-            setIsAdmin(true)
-            setTokenState('demo-token')
-          } catch {
-            clearSession()
-          }
+    if (!isFirebaseConfigured) {
+      const saved = localStorage.getItem(STORAGE_KEYS.demoUser)
+      if (saved) {
+        try {
+          setUser(JSON.parse(saved))
+          setDemoMode(true)
+          setIsAdmin(true)
+          setTokenState('demo-token')
+        } catch {
+          clearSession()
         }
-        setLoading(false)
-        return
-      }
-
-      if (!getToken()) {
-        setLoading(false)
-        return
-      }
-
-      try {
-        const data = await getSessionUser()
-        setUser({
-          id: data.id,
-          email: data.email,
-          role: data.role ?? 'authenticated',
-          name: data.user_metadata?.full_name || data.email,
-        })
-        setIsAdmin(await resolveAdminStatus())
-      } catch {
-        clearSession()
       }
       setLoading(false)
+      return undefined
     }
 
-    restoreSession()
+    let active = true
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!active) return
+      if (!firebaseUser) {
+        clearSession()
+        setLoading(false)
+        return
+      }
+      setUser(mapFirebaseUser(firebaseUser))
+      setTokenState(firebaseUser.uid)
+      setIsAdmin(await resolveAdminStatus(firebaseUser))
+      if (active) setLoading(false)
+    })
+
+    return () => {
+      active = false
+      unsubscribe()
+    }
   }, [clearSession])
 
   const login = useCallback(async (email, password) => {
-    if (!isSupabaseConfigured) {
+    if (!isFirebaseConfigured) {
       throw new Error(
-        'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file.',
+        'Firebase is not configured. Add VITE_FIREBASE_* environment variables to your .env file.',
       )
     }
     const result = await apiSignIn({ email, password })
-    if (!result.token) throw new Error('Invalid credentials.')
-    setToken(result.token)
-    setTokenState(result.token)
     setUser(result.user)
-    setIsAdmin(await resolveAdminStatus())
+    setTokenState(result.user.uid)
+    setIsAdmin(await resolveAdminStatus(auth.currentUser))
     return result.user
   }, [])
 
@@ -109,18 +96,20 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(async () => {
-    if (isSupabaseConfigured && getToken()) {
+    if (isFirebaseConfigured && auth?.currentUser) {
       try {
-        await apiSignOut()
+        await signOutUser()
       } catch {
-        // ignore signout network errors
+        // ignore sign-out network errors
       }
     }
     clearSession()
   }, [clearSession])
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, demoMode, isAdmin, login, demoLogin, logout }}>
+    <AuthContext.Provider
+      value={{ user, token, loading, demoMode, isAdmin, login, demoLogin, logout }}
+    >
       {children}
     </AuthContext.Provider>
   )

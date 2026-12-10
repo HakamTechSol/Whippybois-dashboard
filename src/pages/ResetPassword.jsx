@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { updatePassword } from 'firebase/auth'
 import { motion } from 'framer-motion'
 import { AlertCircle, Eye, EyeOff, Loader2, Lock } from 'lucide-react'
-import { isSupabaseConfigured } from '../api/apiClient'
-import { getSupabaseAuthClient } from '../lib/supabaseAuthClient'
+import { getErrorMessage, isFirebaseConfigured } from '../api/apiClient'
+import { completePasswordReset } from '../api/authApi'
+import { auth } from '../lib/firebase'
 
 export default function ResetPassword() {
   const navigate = useNavigate()
@@ -35,21 +37,22 @@ export default function ResetPassword() {
   const onUpdatePassword = handleSubmit(async (values) => {
     setSubmitting(true)
     try {
-      const supabase = getSupabaseAuthClient()
-      if (!supabase) {
+      const oobCode = new URLSearchParams(window.location.search).get('oobCode')
+
+      if (oobCode) {
+        await completePasswordReset(oobCode, values.newPassword)
+      } else if (auth?.currentUser) {
+        await updatePassword(auth.currentUser, values.newPassword)
+      } else {
         throw new Error(
-          'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file.',
+          'This reset link is invalid or has expired. Please request a new password reset email.',
         )
       }
-
-      const { error } = await supabase.auth.updateUser({ password: values.newPassword })
-      if (error) throw error
 
       setUpdated(true)
       toast.success('Password updated successfully.')
     } catch (err) {
-      const message = err?.message || 'Unable to update password. Please try again.'
-      toast.error(typeof message === 'string' ? message : 'Unable to update password.')
+      toast.error(getErrorMessage(err, 'Unable to update password. Please try again.'))
     } finally {
       setSubmitting(false)
     }
@@ -90,7 +93,7 @@ export default function ResetPassword() {
             </p>
           </div>
 
-          {!isSupabaseConfigured && (
+          {!isFirebaseConfigured && (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -99,8 +102,8 @@ export default function ResetPassword() {
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
               <p className="text-xs leading-relaxed text-amber-700">
-                Supabase is not configured. Password reset is unavailable until the
-                Supabase environment variables are set.
+                Firebase is not configured. Password reset is unavailable until the
+                Firebase environment variables are set.
               </p>
             </motion.div>
           )}

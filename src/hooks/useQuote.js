@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getErrorMessage } from '../api/apiClient'
+import { getErrorMessage, isFirebaseConfigured } from '../api/apiClient'
 import {
   fetchQuote,
   fetchStatusHistory,
   sendQuote as sendQuoteService,
+  subscribeQuote,
 } from '../services/quoteService'
-import { useAutoRefresh } from './useAutoRefresh'
 
 export function useQuote(id) {
   const [quote, setQuote] = useState(null)
@@ -13,6 +13,15 @@ export function useQuote(id) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+
+  const loadHistory = useCallback(async () => {
+    if (!id) return
+    try {
+      setHistory(await fetchStatusHistory(id))
+    } catch {
+      // history is non-critical
+    }
+  }, [id])
 
   const reload = useCallback(
     async ({ silent = false } = {}) => {
@@ -42,10 +51,34 @@ export function useQuote(id) {
   )
 
   useEffect(() => {
-    reload()
-  }, [reload])
+    if (!id) return undefined
+    if (!isFirebaseConfigured) {
+      reload()
+      return undefined
+    }
 
-  useAutoRefresh(() => reload({ silent: true }), 30000)
+    setLoading(true)
+    const unsubscribe = subscribeQuote(
+      id,
+      (quoteData) => {
+        if (!quoteData) {
+          setQuote(null)
+          setError('Quote not found.')
+          setLoading(false)
+          return
+        }
+        setQuote(quoteData)
+        setError(null)
+        setLoading(false)
+        loadHistory()
+      },
+      (err) => {
+        setError(getErrorMessage(err))
+        setLoading(false)
+      },
+    )
+    return unsubscribe
+  }, [id, reload, loadHistory])
 
   const sendQuote = useCallback(
     async (payload) => {
@@ -53,7 +86,7 @@ export function useQuote(id) {
       setSubmitting(true)
       try {
         await sendQuoteService(quote.id, payload)
-        await reload()
+        await reload({ silent: true })
         return true
       } catch (err) {
         throw new Error(getErrorMessage(err))

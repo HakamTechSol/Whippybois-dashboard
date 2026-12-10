@@ -1,72 +1,33 @@
-import axios from 'axios'
-import { STORAGE_KEYS } from '../utils/constants'
+import { isFirebaseConfigured } from '../lib/firebase'
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '')
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim()
+export { isFirebaseConfigured }
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
-
-export function getToken() {
-  return localStorage.getItem(STORAGE_KEYS.token)
+const FIREBASE_ERROR_MESSAGES = {
+  'auth/invalid-credential': 'Invalid email or password.',
+  'auth/invalid-login-credentials': 'Invalid email or password.',
+  'auth/wrong-password': 'Invalid email or password.',
+  'auth/user-not-found': 'Invalid email or password.',
+  'auth/invalid-email': 'Enter a valid email address.',
+  'auth/missing-password': 'Password is required.',
+  'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.',
+  'auth/network-request-failed': 'Network error. Check your connection and try again.',
+  'auth/email-already-in-use': 'An account already exists for this email.',
+  'auth/weak-password': 'Choose a stronger password (at least 8 characters).',
+  'auth/user-disabled': 'This account has been disabled.',
+  'auth/unauthorized-domain': 'This domain is not authorised in Firebase Authentication.',
+  'permission-denied': 'You do not have permission to perform this action.',
+  'unauthenticated': 'Please sign in again to continue.',
+  'failed-precondition': 'This action is not available yet. Please try again.',
+  'unavailable': 'The service is temporarily unavailable. Please try again.',
+  'not-found': 'The requested record was not found.',
 }
-
-export function setToken(token) {
-  if (token) {
-    localStorage.setItem(STORAGE_KEYS.token, token)
-  } else {
-    localStorage.removeItem(STORAGE_KEYS.token)
-  }
-}
-
-const baseHeaders = () => ({
-  apikey: supabaseAnonKey,
-  Authorization: `Bearer ${getToken()}`,
-  'Content-Type': 'application/json',
-})
-
-export const authClient = axios.create({
-  baseURL: isSupabaseConfigured ? `${supabaseUrl}/auth/v1` : '/auth/v1',
-})
-
-authClient.interceptors.request.use((config) => {
-  config.headers.apikey = supabaseAnonKey
-  config.headers['Content-Type'] = 'application/json'
-  const token = getToken()
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
-
-export const restClient = axios.create({
-  baseURL: isSupabaseConfigured ? `${supabaseUrl}/rest/v1` : '/rest/v1',
-})
-
-restClient.interceptors.request.use((config) => {
-  config.headers.apikey = supabaseAnonKey
-  config.headers['Content-Type'] = 'application/json'
-  const token = getToken()
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
-
-restClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      setToken(null)
-      window.dispatchEvent(new Event('auth:unauthorized'))
-    }
-    return Promise.reject(error)
-  },
-)
 
 export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
-  const msg =
-    error?.response?.data?.msg ||
-    error?.response?.data?.error_description ||
-    error?.response?.data?.message ||
-    error?.message
-  if (typeof msg === 'string' && msg.trim()) return msg
+  if (!error) return fallback
+  if (typeof error === 'string' && error.trim()) return error
+  const code = error.code || error?.customData?.code
+  if (code && FIREBASE_ERROR_MESSAGES[code]) return FIREBASE_ERROR_MESSAGES[code]
+  const message = error.message || error?.details
+  if (typeof message === 'string' && message.trim()) return message
   return fallback
 }
-
-export { supabaseUrl, supabaseAnonKey, baseHeaders }

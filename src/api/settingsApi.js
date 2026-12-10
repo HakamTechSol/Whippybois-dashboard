@@ -1,51 +1,67 @@
-import { restClient } from './apiClient'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { db } from '../lib/firebase'
 
-async function getFirstRow(table) {
-  const params = new URLSearchParams({ select: '*', limit: '1' })
-  const { data } = await restClient.get(`/${table}`, { params })
-  return data?.[0] ?? null
+export const SETTINGS_DEFAULTS = {
+  business: {
+    business_name: 'Whippybois Event Rentals',
+    business_email: 'hello@whippybois.com',
+    business_phone: '+44 1753 000000',
+    business_address: 'Slough, United Kingdom',
+    business_website: 'https://whippybois.co.uk',
+    business_hours: 'Mon - Sat, 9:00 AM - 7:00 PM',
+  },
+  smtp: {
+    smtp_host: '',
+    smtp_port: '587',
+    smtp_user: '',
+    smtp_password: '',
+    smtp_from_email: 'no-reply@whippybois.co.uk',
+    smtp_from_name: 'Whippy Bois',
+    smtp_secure: true,
+  },
+  company: {
+    company_name: 'Whippy Bois Ltd',
+    company_tax_id: '',
+    company_email: 'billing@whippybois.co.uk',
+    company_phone: '+44 1753 000000',
+    company_website: 'https://whippybois.co.uk',
+    company_address: 'Slough, United Kingdom',
+    company_description: 'Ice cream van hire for events across Berkshire and London.',
+  },
 }
 
-async function updateRow(table, id, payload) {
-  const { data } = await restClient.patch(`/${table}?id=eq.${id}`, payload, {
-    headers: { Prefer: 'return=representation' },
-  })
-  return data?.[0] ?? null
+async function getSection(section) {
+  const snapshot = await getDoc(doc(db, 'settings', section))
+  const data = snapshot.exists() ? snapshot.data() : {}
+  return { ...SETTINGS_DEFAULTS[section], ...data }
 }
 
-async function upsertRow(table, payload) {
-  const { data } = await restClient.post(`/${table}`, payload, {
-    headers: { Prefer: 'return=representation' },
-  })
-  return data?.[0] ?? null
+async function saveSection(section, payload) {
+  const merged = { ...SETTINGS_DEFAULTS[section], ...payload }
+  await setDoc(doc(db, 'settings', section), merged, { merge: true })
+  return merged
 }
 
-export async function getBusinessSettings() {
-  return getFirstRow('business_settings')
+export function getBusinessSettings() {
+  return getSection('business')
 }
 
-export async function updateBusinessSettings(payload) {
-  const existing = await getBusinessSettings()
-  if (existing?.id) return updateRow('business_settings', existing.id, payload)
-  return upsertRow('business_settings', payload)
+export function updateBusinessSettings(payload) {
+  return saveSection('business', payload)
 }
 
-export async function getSmtpSettings() {
-  return getFirstRow('smtp_settings')
+export function getSmtpSettings() {
+  return getSection('smtp')
 }
 
-export async function updateSmtpSettings(payload) {
-  const existing = await getSmtpSettings()
-  if (existing?.id) return updateRow('smtp_settings', existing.id, payload)
-  return upsertRow('smtp_settings', payload)
+export function updateSmtpSettings(payload) {
+  return saveSection('smtp', payload)
 }
 
-export async function getCompanySettings() {
-  return getFirstRow('company_settings')
+export function getCompanySettings() {
+  return getSection('company')
 }
 
-export async function updateCompanySettings(payload) {
-  const existing = await getCompanySettings()
-  if (existing?.id) return updateRow('company_settings', existing.id, payload)
-  return upsertRow('company_settings', payload)
+export function updateCompanySettings(payload) {
+  return saveSection('company', payload)
 }

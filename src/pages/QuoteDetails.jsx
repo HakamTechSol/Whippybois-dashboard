@@ -4,9 +4,12 @@ import toast from 'react-hot-toast'
 import {
   ArrowLeft,
   Calendar,
+  Check,
   Clock,
+  Copy,
   DollarSign,
   History,
+  Link2,
   Mail,
   MapPin,
   MessageSquare,
@@ -27,6 +30,7 @@ import Spinner from '../components/Spinner'
 import EmptyState from '../components/EmptyState'
 import SendQuoteModal from '../components/SendQuoteModal'
 import { PAYMENT_TYPE_LABELS } from '../utils/constants'
+import { buildQuoteMailto, getResponseLinks } from '../lib/customerLinks'
 import {
   formatCurrency,
   formatDateTime,
@@ -40,6 +44,7 @@ export default function QuoteDetails() {
   const { notifications, markAsRead } = useNotifications()
 
   const [sendOpen, setSendOpen] = useState(false)
+  const [copiedLink, setCopiedLink] = useState('')
 
   useEffect(() => {
     if (!quote?.id) return
@@ -92,6 +97,18 @@ export default function QuoteDetails() {
 
   const isPending = quote.status === 'pending'
   const isQuoteSent = quote.status === 'quote_sent'
+  const responseLinks = getResponseLinks(quote)
+
+  const copyLink = async (type, url) => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedLink(type)
+      toast.success(`${type === 'accept' ? 'Accept' : 'Reject'} link copied`)
+      window.setTimeout(() => setCopiedLink(''), 2000)
+    } catch {
+      toast.error('Could not copy the link. Please select and copy it manually.')
+    }
+  }
 
   return (
     <div>
@@ -181,6 +198,54 @@ export default function QuoteDetails() {
             )}
           </div>
         </div>
+      )}
+
+      {responseLinks && (
+        <Card title="Customer Response Link" icon={Link2} className="mb-6">
+          <p className="text-sm text-slate-600">
+            Automatic email is not available on the free Firebase plan. Send these links
+            to the customer so they can accept or decline the quote.
+          </p>
+          <div className="mt-4 space-y-3">
+            {[
+              { type: 'accept', label: 'Accept link', url: responseLinks.accept },
+              { type: 'reject', label: 'Reject link', url: responseLinks.reject },
+            ].map((item) => (
+              <div key={item.type}>
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {item.label}
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    readOnly
+                    value={item.url}
+                    onFocus={(event) => event.target.select()}
+                    className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => copyLink(item.type, item.url)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    {copiedLink === item.type ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Copy
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <a
+            href={buildQuoteMailto(quote)}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-700"
+          >
+            <Mail className="h-4 w-4" />
+            Open email app with quote
+          </a>
+        </Card>
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">

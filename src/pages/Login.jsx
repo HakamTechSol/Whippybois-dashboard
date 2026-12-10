@@ -5,9 +5,9 @@ import toast from 'react-hot-toast'
 import { motion } from 'framer-motion'
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { isSupabaseConfigured } from '../api/apiClient'
+import { getErrorMessage, isFirebaseConfigured } from '../api/apiClient'
+import { requestPasswordReset } from '../api/authApi'
 import Spinner from '../components/Spinner'
-import { getSupabaseAuthClient } from '../lib/supabaseAuthClient'
 
 export default function Login() {
   const { token, login, demoLogin } = useAuth()
@@ -32,7 +32,6 @@ export default function Login() {
   } = useForm()
 
   const from = location.state?.from?.pathname || '/dashboard'
-  const resetRedirectTo = new URL('reset-password', window.location.origin + import.meta.env.BASE_URL).toString()
 
   if (token) return <Navigate to="/dashboard" replace />
 
@@ -43,9 +42,7 @@ export default function Login() {
       toast.success('Welcome back!')
       navigate(from, { replace: true })
     } catch (err) {
-      const message =
-        err?.response?.data?.msg || err?.response?.data?.error_description || err?.message
-      toast.error(typeof message === 'string' ? message : 'Login failed. Please try again.')
+      toast.error(getErrorMessage(err, 'Login failed. Please try again.'))
     } finally {
       setSubmitting(false)
     }
@@ -65,24 +62,11 @@ export default function Login() {
   const onResetPassword = handleResetSubmit(async (values) => {
     setResetSubmitting(true)
     try {
-      const supabase = getSupabaseAuthClient()
-      if (!supabase) {
-        throw new Error(
-          'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file.',
-        )
-      }
-
-      const { error } = await supabase.auth.resetPasswordForEmail(values.resetEmail, {
-        redirectTo: resetRedirectTo,
-      })
-
-      if (error) throw error
-
+      await requestPasswordReset(values.resetEmail)
       setResetSent(true)
       resetResetForm()
     } catch (err) {
-      const message = err?.message || 'Unable to send reset link. Please try again.'
-      toast.error(typeof message === 'string' ? message : 'Unable to send reset link.')
+      toast.error(getErrorMessage(err, 'Unable to send reset link. Please try again.'))
     } finally {
       setResetSubmitting(false)
     }
@@ -130,7 +114,7 @@ export default function Login() {
             </p>
           </div>
 
-          {!isSupabaseConfigured && (
+          {!isFirebaseConfigured && (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -139,7 +123,7 @@ export default function Login() {
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
               <p className="text-xs leading-relaxed text-amber-700">
-                Supabase is not configured. Use the demo button below to explore the
+                Firebase is not configured. Use the demo button below to explore the
                 dashboard with sample data.
               </p>
             </motion.div>
@@ -297,7 +281,7 @@ export default function Login() {
             </form>
           )}
 
-          {!resetMode && !isSupabaseConfigured && (
+          {!resetMode && !isFirebaseConfigured && (
             <div className="mt-5">
               <div className="flex items-center gap-3">
                 <span className="h-px flex-1 bg-slate-200" />

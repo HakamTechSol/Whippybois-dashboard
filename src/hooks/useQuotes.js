@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getErrorMessage } from '../api/apiClient'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { getErrorMessage, isFirebaseConfigured } from '../api/apiClient'
+import { applyQuoteQuery } from '../api/quoteMapper'
 import {
+  fetchAllQuotes,
   fetchQuotes,
   sendQuote as sendQuoteService,
+  subscribeQuotes,
 } from '../services/quoteService'
-import { useAutoRefresh } from './useAutoRefresh'
 
 export function useQuotes({ pageSize = 10 } = {}) {
-  const [quotes, setQuotes] = useState([])
-  const [total, setTotal] = useState(0)
+  const [allQuotes, setAllQuotes] = useState([])
+  const [demoQuotes, setDemoQuotes] = useState([])
+  const [demoTotal, setDemoTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [page, setPage] = useState(1)
@@ -19,39 +22,66 @@ export function useQuotes({ pageSize = 10 } = {}) {
   const [sortBy, setSortBy] = useState('created_at')
   const [sortDir, setSortDir] = useState('desc')
 
-  const reload = useCallback(
-    async ({ silent = false } = {}) => {
-      if (!silent) {
-        setLoading(true)
-        setError(null)
-      }
-      try {
-        const result = await fetchQuotes({
-          page,
-          pageSize,
-          search,
-          status,
-          dateFrom,
-          dateTo,
-          sortBy,
-          sortDir,
-        })
-        setQuotes(result.items)
-        setTotal(result.total)
-      } catch (err) {
-        setError(getErrorMessage(err))
-      } finally {
-        setLoading(false)
-      }
-    },
+  const params = useMemo(
+    () => ({ page, pageSize, search, status, dateFrom, dateTo, sortBy, sortDir }),
     [page, pageSize, search, status, dateFrom, dateTo, sortBy, sortDir],
   )
 
   useEffect(() => {
-    reload()
-  }, [reload])
+    if (!isFirebaseConfigured) return undefined
+    setLoading(true)
+    const unsubscribe = subscribeQuotes(
+      (items) => {
+        setAllQuotes(items)
+        setError(null)
+        setLoading(false)
+      },
+      (err) => {
+        setError(getErrorMessage(err))
+        setLoading(false)
+      },
+    )
+    return unsubscribe
+  }, [])
 
-  useAutoRefresh(() => reload({ silent: true }), 30000)
+  const loadDemo = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const result = await fetchQuotes(params)
+      setDemoQuotes(result.items)
+      setDemoTotal(result.total)
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [params])
+
+  useEffect(() => {
+    if (isFirebaseConfigured) return
+    loadDemo()
+  }, [loadDemo])
+
+  const reload = useCallback(async () => {
+    if (!isFirebaseConfigured) {
+      await loadDemo()
+      return
+    }
+    try {
+      setError(null)
+      setAllQuotes(await fetchAllQuotes())
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [loadDemo])
+
+  const result = useMemo(() => {
+    if (!isFirebaseConfigured) return { items: demoQuotes, total: demoTotal }
+    return applyQuoteQuery(allQuotes, params)
+  }, [allQuotes, demoQuotes, demoTotal, params])
 
   const handleSort = useCallback(
     (key) => {
@@ -65,17 +95,13 @@ export function useQuotes({ pageSize = 10 } = {}) {
     [sortBy],
   )
 
-  const sendQuote = useCallback(
-    async (id, payload) => {
-      await sendQuoteService(id, payload)
-      await reload()
-    },
-    [reload],
-  )
+  const sendQuote = useCallback(async (id, payload) => {
+    await sendQuoteService(id, payload)
+  }, [])
 
   return {
-    quotes,
-    total,
+    quotes: result.items,
+    total: result.total,
     loading,
     error,
     page,

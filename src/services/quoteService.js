@@ -1,4 +1,4 @@
-import { isSupabaseConfigured } from '../api/apiClient'
+import { isFirebaseConfigured } from '../api/apiClient'
 import * as quotesApi from '../api/quotesApi'
 import {
   createMockQuote,
@@ -50,49 +50,57 @@ function applyFilters(items, { page = 1, pageSize = 10, search = '', status = ''
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+export async function fetchAllQuotes() {
+  if (isFirebaseConfigured) return quotesApi.fetchAllQuotes()
+  await delay(250)
+  return getAllMockQuotes()
+}
+
+export function subscribeQuotes(onData, onError) {
+  if (!isFirebaseConfigured) return () => {}
+  return quotesApi.subscribeQuotes(onData, onError)
+}
+
+export function subscribeQuote(id, onData, onError) {
+  if (!isFirebaseConfigured) return () => {}
+  return quotesApi.subscribeQuote(id, onData, onError)
+}
+
 export async function fetchQuotes(params) {
-  if (isSupabaseConfigured) return quotesApi.getQuotes(params)
+  if (isFirebaseConfigured) return quotesApi.getQuotes(params)
   await delay(400)
   return applyFilters(getAllMockQuotes(), params)
 }
 
 export async function fetchQuote(id) {
-  if (isSupabaseConfigured) return quotesApi.getQuote(id)
+  if (isFirebaseConfigured) return quotesApi.getQuote(id)
   await delay(250)
   return getMockQuote(id)
 }
 
-/**
- * Fetch the signed-in customer's own quote requests.
- * @param {string} email
- * @returns {Promise<Array>}
- */
 export async function fetchMyQuotes(email) {
-  if (isSupabaseConfigured) return quotesApi.getMyQuotes(email)
+  if (isFirebaseConfigured) return quotesApi.getMyQuotes(email)
   await delay(350)
   return getAllMockQuotes().filter(
     (q) => String(q.email).toLowerCase() === String(email).toLowerCase(),
   )
 }
 
-/**
- * Submit a new quote request as the signed-in customer.
- * @param {object} payload - quote_requests columns (email must = auth email)
- * @returns {Promise<object|null>}
- */
 export async function submitNewQuote(payload) {
-  if (isSupabaseConfigured) return quotesApi.createQuote(payload)
+  if (isFirebaseConfigured) return quotesApi.createQuote(payload)
   await delay(400)
   return createMockQuote(payload)
 }
 
 export async function fetchStatusHistory(id) {
-  if (isSupabaseConfigured) return quotesApi.getStatusHistory(id)
+  if (isFirebaseConfigured) return quotesApi.getStatusHistory(id)
   await delay(250)
   return getMockStatusHistory(id)
 }
 
 export async function sendQuote(id, payload) {
+  if (isFirebaseConfigured) return quotesApi.sendQuote(id, payload)
+
   const patch = {
     status: 'quote_sent',
     quoted_amount: payload.quoted_amount,
@@ -100,60 +108,31 @@ export async function sendQuote(id, payload) {
     quote_sent_at: new Date().toISOString(),
     admin_notes: payload.admin_notes ?? '',
   }
-
-  if (isSupabaseConfigured) {
-    const current = await quotesApi.getQuote(id)
-    const updated = await quotesApi.sendQuote(id, patch)
-    await quotesApi.recordStatusChange({
-      quoteId: id,
-      fromStatus: current?.status ?? 'pending',
-      toStatus: 'quote_sent',
-      note: payload.admin_notes,
-    })
-    return updated
-  }
   await delay(350)
   return updateMockQuote(id, patch)
 }
 
-/**
- * Customer responds to a quote that was sent to them (status 'quote_sent').
- * @param {string} id
- * @param {'accepted' | 'rejected'} decision
- * @param {{ rejection_reason?: string }} [extra]
- */
 export async function respondToQuote(id, decision, extra = {}) {
+  if (isFirebaseConfigured) return quotesApi.respondToQuote(id, decision, extra)
+
   const patch = { status: decision }
   if (decision === 'accepted') patch.accepted_at = new Date().toISOString()
   if (decision === 'rejected') {
     patch.rejected_at = new Date().toISOString()
     patch.rejection_reason = extra.rejection_reason ?? ''
   }
-
-  if (isSupabaseConfigured) {
-    const current = await quotesApi.getQuote(id)
-    const updated = await quotesApi.updateQuoteStatus(id, patch)
-    await quotesApi.recordStatusChange({
-      quoteId: id,
-      fromStatus: current?.status ?? 'quote_sent',
-      toStatus: decision,
-      note: extra.rejection_reason || (decision === 'accepted' ? 'Accepted by customer' : 'Rejected by customer'),
-      actor: 'customer',
-    })
-    return updated
-  }
   await delay(350)
   return updateMockQuote(id, patch)
 }
 
 export async function fetchQuoteStats() {
-  if (isSupabaseConfigured) return quotesApi.getQuoteStats()
+  if (isFirebaseConfigured) return quotesApi.getQuoteStats()
   await delay(300)
   return getMockQuoteStats()
 }
 
 export async function fetchLatestQuotes(limit = 5) {
-  if (isSupabaseConfigured) return quotesApi.getLatestQuotes(limit)
+  if (isFirebaseConfigured) return quotesApi.getLatestQuotes(limit)
   await delay(300)
   return getAllMockQuotes()
     .slice()
@@ -162,7 +141,7 @@ export async function fetchLatestQuotes(limit = 5) {
 }
 
 export async function fetchRecentActivity(limit = 8) {
-  if (isSupabaseConfigured) return quotesApi.getRecentActivity(limit)
+  if (isFirebaseConfigured) return quotesApi.getRecentActivity(limit)
   await delay(300)
   return getMockActivity(limit)
 }
